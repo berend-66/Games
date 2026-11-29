@@ -151,10 +151,78 @@ uses a coarser dune mesh (128 instead of 192 segments), drops noise, star shimme
 needle band, and draws seams 1.6x wider. The renderer and its canvas are created once: switching
 quality never replaces the canvas, so it keeps pointer lock and the run keeps going (MSAA is fixed
 when the page starts, from the quality saved then; a later switch to Low keeps MSAA if it was on).
-Phones and tablets default to Low, and High drops to Low once if frames average over 28 ms for 3 s. Towers are generated
+Phones and tablets default to Low. On High, when frames come too slowly or unevenly while climbing,
+the render resolution is lowered first and then the game drops to Low for that session (see
+Performance below). Towers are generated
 in a worker and cached in local storage (the 8 most recent). Re-validating added blocks, build-mode
 checks and placing also run in the worker, and a validated tower is kept in memory per tower and
 stored chain, so CLIMB AGAIN does not re-check it.
+
+## Performance
+
+What was looked at (November 2026, after "a bit laggy" from a first play) and what changed. The
+measurements come from `tests/perf.cjs` (see Tests); its numbers are from Chromium without a GPU, so
+they compare versions of the game, not devices.
+
+- **Motion was already smooth.** The 120 Hz fixed step is drawn interpolated: the camera between the
+  player's last two positions and every moving block between its last two poses, both by the same
+  fraction. A frame-clock simulation at 60, 75, 120 and 144 Hz, with jitter, with dropped frames and
+  at 45 fps shows the drawn time follows the wall clock exactly (always one tick, 8.3 ms, behind). So
+  the lag was not stepping in the motion code; it was frames arriving late.
+- **The GPU was the likely bottleneck.** High draws at up to 2x the screen's pixel density with 4x
+  MSAA. On a laptop screen that is 5 to 6 million pixels and 20 to 24 million samples a frame, which
+  integrated graphics often cannot fill 60 times a second, and the old fallback only stepped in
+  below about 36 fps (28 ms average over 3 s). Now, on High while climbing, the game checks the
+  frames every 1.5 s. A window counts as slow when the average frame time is over 21 ms (below about
+  48 fps) or when more than 8% of its frames took over 1.5x the usual frame interval. The second
+  rule catches a GPU at 50 to 58 fps on a 60 Hz screen: its average looks fine, but it drops several
+  frames a second, and that is what feels like stutter. On a slow window the game first lowers the
+  render resolution, in steps sized to how slow the frames are: on a 2x screen from a pixel ratio
+  of 2 down to 1, and on a 1x screen from 1 down to 0.75. Only then does it switch to Low, and never
+  at more pixels than High had come down to. A fast machine never sees a change. Switching quality
+  by hand resets the resolution.
+- **The automatic switch to Low lasts for one session.** It used to be saved, so a laptop that was
+  slow once (on battery, or held at 30 fps by the browser's energy saver) stayed on Low for good.
+  Now the next visit starts on High again and the saved quality is only what the player picked. If
+  the player picks a quality by hand after the switch, the game leaves that choice alone for the
+  rest of the session. After 20 s without a slow window the resolution steps back up one step; if
+  that brings a slow window within 5 s, it stays down for the session.
+- **The resolution follows the screen.** When the window moves to a screen with another pixel
+  density, the canvas is resized and the reduced resolution is kept inside the limits for the new
+  screen.
+- **The sky no longer shades the whole screen.** It was drawn first, under everything, so its shader
+  ran on every pixel and most of them were then painted over by the dunes and blocks. It is now drawn
+  after them with the depth test on, so it only runs where it is visible. The picture is identical.
+- **The HUD only touches the page when a value changes.** It used to rewrite every number and style
+  every frame, which made the browser redo style, layout and paint for the HUD each frame. The text
+  shown is the same. The sun on the dusk bar now moves by a transform instead of `left`, so moving
+  it no longer needs a layout (layouts per frame in play went from 1.1 to about 0.2).
+- **Less garbage in the frame loop**: the ghost trail, the sound-cue search, the fog colour and the
+  block glow no longer create new objects every frame, which makes the browser's garbage collection
+  pauses (small hitches) rarer.
+- **No doubled beat after a hitch, no lost beat after a pause.** When a frame took longer than
+  0.1 s the music scheduler resynced and could queue the beat it had just queued again (one hitch
+  in twenty). It now keeps what is already queued. Resuming from the pause menu starts the beat grid
+  afresh, so the beat that was queued just before the pause (and played during it) is played again
+  on time instead of being skipped.
+- **Tried and left out, because they changed the picture:** turning MSAA off on 2x screens (the
+  thin block outlines turned dotted and the horizon stair-stepped), a fixed pixel budget for High
+  (softer on every 2x screen, even fast ones), and putting the beat ring on its own layer (it went
+  blurry when it grows on the downbeat). The resolution watcher above only lowers the resolution on
+  machines that cannot keep up.
+
+Numbers from `tests/perf.cjs` (480x270 viewport, fake 60 Hz clock; HEAD before this work vs now,
+mid-run scene): JS per frame about 0.8 to 1.3 ms before and 0.65 to 0.9 ms after; layouts per frame
+1.0 to 1.1 before and about 0.17 after; draw calls 6 both. These are small on any computer: the main
+thread was never what made the game stutter. What helps on a real device is the GPU side above.
+
+**Measuring on your own device.** Add `?perf=1` to the address (for example
+`.../one-more-block/index.html?perf=1`). A small panel at the top left, under the height, shows the
+frame time over the last 2 s (average, 95th percentile and worst, in ms), the frame rate, the JS
+time per frame, draw calls and triangles, the drawing-buffer size, the quality (and MSAA) and the
+render scale (1.00 is full resolution; lower means the game has reduced it to keep up). At 60 Hz a smooth game shows an
+average near 16.7 and a p95 under about 20; a worst value far above the average means hitches.
+Without `?perf=1` the panel is never created and costs nothing.
 
 ## Storage interface (for a shared backend later)
 
@@ -241,6 +309,17 @@ python3 -m http.server 8123 &   # from the repository root
 node one-more-block/tests/regress-browser.js
 ```
 
+Performance harness (Playwright; title screen and a mid-run scene on High and Low): JS time per
+frame, long tasks, allocation rate and top allocating functions, style/layout/paint counts, GC pauses,
+draw calls, triangles and uploads per frame, shader programs linked by the first jump, a frame-clock
+smoothness simulation, a music-scheduler simulation (hitches and pause/resume); `--gpu` adds a GPU-work proxy (software
+render time per frame), `--shots dir` deterministic screenshots for before/after comparison:
+
+```sh
+python3 -m http.server 8123 &   # from the repository root
+node one-more-block/tests/perf.cjs                         # add --dpr 2, --vw 480 --vh 270, --gpu, --shots /tmp/shots/one-more-block/perf/x
+```
+
 Browser smoke test with Playwright (writes screenshots to `/tmp/shots/one-more-block/`):
 
 ```sh
@@ -273,7 +352,7 @@ and `touchUI()`.
   rarely (the count is in `tests/VERIFY.md` 3.4); the windows are not proven continuous tick by tick.
 - Placed blocks are stored only in this browser. The storage interface is ready for a shared server,
   but no server exists.
-- The frame-rate based quality fallback, audio timing and touch controls were only exercised in a
+- The frame-rate based quality fallback (checked with simulated frame timings), audio timing and touch controls were only exercised in a
   headless browser with software WebGL, not on real phones.
 - Rotors carry you round but do not turn your view (deliberate; it is in How to play).
 - Same seed, same tower is only verified between Node and Chromium (both V8). The generator uses

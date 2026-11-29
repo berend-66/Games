@@ -113,7 +113,9 @@
   #gamble.pop { transform: scale(1.35); }
   #dusk { width: 240px; height: 14px; position: relative; border-bottom: 1px solid rgba(255,180,90,0.6); }
   #dusk .notch { position: absolute; right: -1px; bottom: -6px; width: 2px; height: 10px; background: var(--amber); }
-  #dusk .sun { position: absolute; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff0c2; box-shadow: 0 0 10px #ff8a3c; }
+  /* the sun moves along a full-width track by transform (compositor only, no layout per frame) */
+  #dusk .sunTrack { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; will-change: transform; }
+  #dusk .sun { position: absolute; left: 0; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff0c2; box-shadow: 0 0 10px #ff8a3c; }
   #dusk.last .sun { background: #ff5a5a; box-shadow: 0 0 10px #ff5a5a; }
   #lastLight { color: #ff7a6a; font-weight: 600; letter-spacing: 0.2em; font-size: 12px; margin-top: 4px; }
   #practiceTag { color: var(--amber); letter-spacing: 0.2em; font-size: 12px; margin-top: 4px; }
@@ -228,7 +230,7 @@
     <div id="bestHeight" class="num">best 0.0 m</div>
   </div>
   <div class="tc">
-    <div id="dusk"><span class="sun"></span><span class="notch"></span></div>
+    <div id="dusk"><span class="sunTrack"><span class="sun"></span></span><span class="notch"></span></div>
     <div id="runTime" class="num">0:00.0</div>
     <div id="lastLight" class="hidden">LAST LIGHT</div>
     <div id="practiceTag" class="hidden">PRACTICE</div>

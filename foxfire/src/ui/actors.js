@@ -6,12 +6,24 @@ const TAU = Math.PI * 2;
 
 // ---------------- wanderer ----------------
 // (x, y) = feet. Returns the lantern's position.
+// The bounce of the walk: o.walkEnv (0..1, 0 at both ends of a step) scales it so it starts and stops
+// smoothly; plain o.walking is full strength.
+const walkBob = (o, s) => (o.walkEnv ?? (o.walking ? 1 : 0)) * Math.abs(Math.sin((o.time || 0) * 10)) * 1.5 * s;
+// Where drawWanderer hangs the lantern's flame, without drawing anything, so the map's lighting and the
+// fireflies can use this frame's lantern rather than the last frame's.
+export function lanternPoint(x, y, s, o = {}) {
+  const t = o.time || 0, low = o.low || 0;
+  const top = y - (36 - low * 8) * s - walkBob(o, s);
+  const hx = x + 11 * s, hy = top + 13 * s;
+  const ang = (o.reduced ? 0 : Math.sin(t * 2.1) * 0.1) + (o.swing || 0);
+  return { x: hx + Math.sin(ang) * 7 * s, y: hy + Math.cos(ang) * 7 * s + 5 * s };
+}
 export function drawWanderer(ctx, x, y, s, o = {}) {
   const t = o.time || 0;
   const low = o.low || 0; // 0..1 crouch for slip
   ctx.save();
   ctx.globalAlpha = (o.alpha ?? 1) * (1 - 0.4 * low);
-  const bob = o.walking ? Math.abs(Math.sin(t * 10)) * 1.5 * s : 0;
+  const bob = walkBob(o, s);
   const sway = Math.sin(t * 1.6) * 1 * s;
   const top = y - (36 - low * 8) * s - bob;
   const cloak = o.ghost ? 'rgba(200,215,240,0.55)' : '#4a5684';

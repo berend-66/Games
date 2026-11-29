@@ -6,11 +6,13 @@ import { phase, isMoving } from '../core/blocks.js';
 
 const HZ = CFG.tick.hz, TPB = CFG.tick.perBeat;
 const LOOK = 0.15, RESYNC = 0.04;
+const STARTS_SLIDER = [0, 0.5], STARTS_ONE = [0];
 
 export class AudioEngine {
   constructor() {
     this.ctx = null; this.muted = false; this.level = 1; this.lastLight = false; this.nightMode = false;
     this.anchor = null; this.nextBeat = 0; this.nextEighth = 0; this.cueNext = new Map();
+    this.near = [null, null, null]; this.nearD = [0, 0, 0];      // reused every frame (no garbage)
   }
 
   // Must be called from a user gesture.
@@ -47,6 +49,11 @@ export class AudioEngine {
     this.muted = m;
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03);
   }
+
+  // After a pause the world clock stopped while the audio clock ran on: forget the anchor so the
+  // next update starts the beat grid afresh (a beat queued just before the pause played during it
+  // and must be scheduled again, not skipped as "already queued").
+  resync() { this.anchor = null; }
 
   resetMusic() {
     this.lastLight = false; this.nightMode = false; this.level = 1; this.cueNext.clear();
@@ -184,9 +191,15 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     const predicted = this.anchor ? this.anchor.time + (tf - this.anchor.tick) / HZ : -1;
     if (!this.anchor || Math.abs(predicted - now) > RESYNC) {
+      const hadAnchor = !!this.anchor;
       this.anchor = { tick: tf, time: now + 0.01 };
-      this.nextBeat = Math.ceil(tf / TPB); this.nextEighth = Math.ceil(tf / (TPB / 2));
-      this.cueNext.clear();
+      const nb = Math.ceil(tf / TPB), ne = Math.ceil(tf / (TPB / 2));
+      // After a frame hitch the world clock falls behind the audio clock and this resyncs. The beat
+      // and eighth already queued in the last 0.15 s lookahead must not be queued again (that played
+      // a doubled beat after about one hitch in twenty). Any other jump (a new run) starts afresh.
+      const db = this.nextBeat - nb, de = this.nextEighth - ne;
+      if (hadAnchor && db >= 0 && db <= 1 && de >= 0 && de <= 1) { /* keep nextBeat, nextEighth and the cue times */ }
+      else { this.nextBeat = nb; this.nextEighth = ne; this.cueNext.clear(); }
     }
     const A = this.anchor;
     const at = (tick) => A.time + (tick - A.tick) / HZ;
@@ -215,17 +228,22 @@ export class AudioEngine {
     // Block cues for the three nearest moving blocks within 14 m.
     if (info.tower && info.listener) {
       const { x, y, z, yaw } = info.listener;
-      const near = [];
+      // The three nearest (nearest first, ties in tower order), kept in two fixed arrays.
+      const near = this.near, nearD = this.nearD;
+      let count = 0;
       for (const b of info.tower.blocks) {
         if (!isMoving(b)) continue;
         const d = Math.hypot(b.x - x, b.y - y, b.z - z);
-        if (d < 14) near.push([d, b]);
+        if (d >= 14) continue;
+        let i = Math.min(count, 3);
+        while (i > 0 && nearD[i - 1] > d) { if (i < 3) { nearD[i] = nearD[i - 1]; near[i] = near[i - 1]; } i--; }
+        if (i < 3) { nearD[i] = d; near[i] = b; if (count < 3) count++; }
       }
-      near.sort((a, b) => a[0] - b[0]);
-      for (const [d, b] of near.slice(0, 3)) {
+      for (let ni = 0; ni < count; ni++) {
+        const d = nearD[ni], b = near[ni];
         const periodTicks = TPB * b.P;
         const offTicks = TPB * b.o;
-        const starts = b.kind === 'slider' ? [0, 0.5] : [0];
+        const starts = b.kind === 'slider' ? STARTS_SLIDER : STARTS_ONE;
         let next = this.cueNext.get(b.id);
         if (next === undefined) next = Math.floor(tf);
         // find the next action start at or after `next`

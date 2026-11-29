@@ -9,7 +9,7 @@ import { canStepAt, guttering, currentIntent, intentSight } from '../rules/deriv
 import { store } from './store.js';
 import { anim, tween, effect, later, stepAnim, settle } from './anim.js';
 import { initSprites, drawBack, drawVignette, drawLanternGlow, drawFireflies, skyColors, clamp, sprites, hueSprite } from './scene.js';
-import { drawWanderer, drawSpirit, drawShade, drawLandmark, drawFragments, drawGlyph, drawTaleProp } from './actors.js';
+import { drawWanderer, lanternPoint, drawSpirit, drawShade, drawLandmark, drawFragments, drawGlyph, drawTaleProp } from './actors.js';
 import { mapLayout, nodeXY, drawMap } from './mapview.js';
 import { renderHud, renderBrightness } from './hud.js';
 import { buildSheet, swapDialog, endPanel, journalBody, nodeInfo, spiritCard, turnLine, fateWords } from './sheets.js';
@@ -19,10 +19,15 @@ import { revealPreview } from '../rules/sight.js';
 import { medalOf, MEDAL_NAMES } from '../rules/score.js';
 import { h, clear, icon } from './dom.js';
 import { audio } from './audio.js';
+import { perf } from './perf.js';
+import { pacing, paceFrame, paceQuiet } from './pacing.js';
 
 const $ = (id) => document.getElementById(id);
+const OPAQUE_OFF = /[?&]opaque=0/.test(location.search); // for comparisons only
 const canvas = $('scene');
-const ctx = canvas.getContext('2d');
+// The scene is repainted edge to edge every frame (the sky is opaque), so the canvas is opaque: the browser
+// then need not blend it with the page behind it.
+const ctx = canvas.getContext('2d', { alpha: !OPAQUE_OFF });
 const el = { notices: $('notices'), hud: $('hud'), bright: $('brightness'), sheet: $('sheet'), nodes: $('nodes'), preview: $('preview'), overlay: $('overlay'), journal: $('journal'), coach: $('coach'), toast: $('toast'), column: $('column'), jback: $('jback'), rotate: $('rotate') };
 el.sheet.addEventListener('scroll', () => scrollCue(), { passive: true });
 el.jback.addEventListener('click', () => { ui.journalOpen = false; render(); });
@@ -33,6 +38,9 @@ const BANNER_MS = 1700;
 
 let S = null;
 let W = 0, H = 0, DPR = 1;
+// ?live=1 draws everything the old, direct way (no cached bitmaps): only for checking the two look alike
+const LIVE_Q = (location.search.match(/[?&]live=([a-z0-9,]+)/) || [])[1] || '';
+const LIVE = LIVE_Q === '1', LIVE_BACK = LIVE || LIVE_Q.includes('back'), LIVE_VIG = LIVE || LIVE_Q.includes('vig');
 const settings = store.settings();
 anim.reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 anim.speed = settings.speed || 1;
@@ -109,10 +117,16 @@ function gateY() {
 function stagePos(G) { return { x: G.colX + G.colW * 0.3, y: groundY() }; }
 function subjectPos(G) { return { x: G.colX + G.colW * 0.7, y: groundY() - 34 }; }
 
+// The canvas in device pixels: at most pacing.dprCap per CSS pixel (2, or 1.5 once pacing.js finds the
+// device cannot keep up). Every cached bitmap is keyed on DPR, so they are all rebuilt after a change.
+function sizeCanvas() {
+  DPR = Math.min(pacing.dprCap, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  paceQuiet(performance.now());
+}
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
-  DPR = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  sizeCanvas();
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const G = geom();
   el.column.style.left = G.colX + 'px'; el.column.style.width = G.colW + 'px';
@@ -241,6 +255,7 @@ function handleEvents(prev, next, events, action) {
       case 'burn': audio.sfx('step', e.brightness); break;
       case 'move': {
         vis.walkFrom = { ...wandererMapPos(prev) };
+        vis.rowFrom = prev.row; vis.rowRegion = prev.region; // the ridges' parallax glides to the new row
         vis.walkP = 0;
         ui.lock = true;
         tween(vis, 'walkP', 1, 600, null);
@@ -669,8 +684,25 @@ function wandererMapPos(state) {
 const DARK = [0.78, 0.64, 0.5]; // darkness outside the lantern's reach, by light
 function bossOn() { return !!(S && ((S.phase === 'standoff' && S.standoff && S.standoff.boss) || S.phase === 'threshold')); }
 
+// vis.busy: something on the canvas moved quickly in the last frame drawn (see pacing.js: when nothing
+// does, a 120/144 Hz screen is drawn at every second refresh).
 function frame(now) {
   requestAnimationFrame(frame);
+  const still = !vis.busy && vis.walkP >= 1 && !anim.tweens.length && !anim.effects.length;
+  if (!paceFrame(now, still, sizeCanvas)) return;
+  if (perf.on) perf.begin(now);
+  drawFrame(now);
+  if (perf.on) perf.end(ctx);
+}
+// The ridges' parallax: a small sway while walking, and an offset by row that glides from the old row to the
+// new one over the walk (it used to jump by up to 2.4 px the moment a step was taken).
+function parallaxNow() {
+  const walking = vis.walkP < 1;
+  const row = walking && vis.rowFrom !== undefined && vis.rowRegion === S.region ? vis.rowFrom + (S.row - vis.rowFrom) * vis.walkP : S.row;
+  return (walking ? Math.sin(vis.walkP * Math.PI) * 0.6 : 0) - (row + 1) * 0.15;
+}
+
+function drawFrame(now) {
   const dt = Math.min(0.1, (now - (vis.lastTime || now)) / 1000);
   vis.lastTime = now;
   stepAnim(now);
@@ -697,9 +729,10 @@ function frame(now) {
   if (inGame && S.phase === 'lost') gr = 40;
   if (won) gr = 260;
   vis.glowR += (gr - vis.glowR) * k(6);
+  vis.busy = Math.abs(gr - vis.glowR) > 0.5 || Math.abs((stageOn ? 1 : 0) - vis.stage) > 0.004 || (won && dawnP < 1);
   const region = inGame ? Math.min(S.region, 4) : 0;
 
-  drawBack(ctx, W, H, { t: vis.t, region, time, reduced: anim.reduced, sunUp: won ? dawnP : 0, moonTop: inGame ? (G.journal ? hudBottom() + 4 : lane.top - 30) : 0, moonPos: inGame ? null : { x: W - Math.min(70, W * 0.14), y: Math.min(64, H * 0.08) }, parallax: inGame ? (vis.walkP < 1 ? Math.sin(vis.walkP * Math.PI) * 0.6 : 0) - (S.row + 1) * 0.15 : 0 });
+  drawBack(ctx, W, H, { t: vis.t, region, time, reduced: anim.reduced, sunUp: won ? dawnP : 0, moonTop: inGame ? (G.journal ? hudBottom() + 4 : lane.top - 30) : 0, moonPos: inGame ? null : { x: W - Math.min(70, W * 0.14), y: Math.min(64, H * 0.08) }, parallax: inGame ? parallaxNow() : 0, moving: inGame && vis.walkP < 1, dpr: DPR, live: LIVE_BACK });
 
   // wanderer position
   let wp;
@@ -712,6 +745,15 @@ function frame(now) {
     const sp = S.phase === 'gate' ? { x: G.colX + G.colW / 2, y: gateY() } : stagePos(G);
     wp = { x: mpos.x + (sp.x - mpos.x) * vis.stage, y: mpos.y + (sp.y - mpos.y) * vis.stage };
   }
+
+  // The wanderer's look this frame, and where its lantern hangs, worked out before anything that is lit by
+  // the lantern (the map, the fireflies) is drawn. The swing and bounce of a step fade in and out with it
+  // (walkEnv is 0 at both ends) instead of switching on and off, which made the lantern twitch.
+  const walkEnv = vis.walkP < 1 ? Math.sin(Math.PI * clamp(vis.walkP, 0, 1)) : 0;
+  const ws = inGame ? 1 + 0.25 * vis.stage : 1.35;
+  const lit = !(won && dawnP > 0.7);
+  const wOpt = { time, walkEnv, low: vis.low + (won ? 0.3 * dawnP : 0), gutter: gut, reduced: anim.reduced, swing: Math.sin(time * 10) * 0.2 * walkEnv, lit, glow: vis.glowR / GLOW[2] };
+  vis.lanternAt = lanternPoint(wp.x, wp.y, ws, wOpt);
 
   // the Long Dark is a mass over the whole upper sky, behind everything else on stage
   if (inGame && (bossOn() || (vis.banish && vis.banish.id === 'longdark' && vis.banish.p < 1))) {
@@ -742,7 +784,7 @@ function frame(now) {
   const dawnEase = clamp((vis.t - 0.85) / 0.15, 0, 1);
   const lant = { x: wp.x + 13, y: wp.y - 20 };
   const darkA = inGame && S.phase === 'lost' ? 0.82 : inGame ? DARK[b] : 0.55;
-  drawVignette(ctx, W, H, { lantern: lant, radius: vis.glowR * (H < 700 ? 0.9 : 1) * 1.15, time, reduced: anim.reduced, alpha: darkA * (1 - 0.75 * dawnEase) });
+  drawVignette(ctx, W, H, { lantern: lant, radius: vis.glowR * (H < 700 ? 0.9 : 1) * 1.15, time, reduced: anim.reduced, alpha: darkA * (1 - 0.75 * dawnEase), dpr: DPR, live: LIVE_VIG });
 
   // fireflies (they fade as the sun comes up)
   const flies = inGame ? (gut ? 40 : S.oil <= S.cap * 0.4 ? 28 : 18) : 22;
@@ -751,11 +793,8 @@ function frame(now) {
   ctx.globalAlpha = 1;
 
   // wanderer
-  const walking = vis.walkP < 1;
   if (inGame && S.phase === 'ghost' && vis.stage > 0.05) drawWanderer(ctx, subjectPos(G).x, subjectPos(G).y + 34, 1.25, { time, ghost: true, lit: false, alpha: vis.stage * 0.8 });
-  const ws = inGame ? 1 + 0.25 * vis.stage : 1.35;
-  const lit = !(won && dawnP > 0.7);
-  vis.lanternAt = drawWanderer(ctx, wp.x, wp.y, ws, { time, walking, low: vis.low + (won ? 0.3 * dawnP : 0), gutter: gut, reduced: anim.reduced, swing: walking ? Math.sin(time * 10) * 0.2 : 0, lit, glow: vis.glowR / GLOW[2] });
+  drawWanderer(ctx, wp.x, wp.y, ws, wOpt);
   if (lit) drawLanternGlow(ctx, vis.lanternAt.x, vis.lanternAt.y, vis.glowR * 0.7 * (gut ? 0.8 + 0.2 * Math.sin(time * 13) : 1) * (won ? 1 - dawnP : 1), inGame && S.phase === 'lost' ? 0.3 : 1);
   if (won && dawnP > 0.7 && dawnP < 1) { // the snuffed wick: a thread of smoke
     ctx.strokeStyle = `rgba(220,225,235,${0.5 * (1 - dawnP) / 0.3})`; ctx.lineWidth = 1.2; ctx.beginPath();
@@ -771,11 +810,11 @@ function frame(now) {
   vis.shadeAt = { x: sp.x, y: sp.y - 30 };
   for (const e of anim.effects) {
     const p = (anim.now - e.start) / e.dur;
-    if (e.kind === 'float') { ctx.globalAlpha = 1 - p; ctx.fillStyle = e.color; ctx.font = 'bold 16px Georgia, serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.fillText(e.text, e.x, e.y - p * 40); ctx.shadowBlur = 0; ctx.globalAlpha = 1; }
+    if (e.kind === 'float') { ctx.globalAlpha = 1 - p; ctx.fillStyle = e.color; ctx.font = 'bold 16px Georgia, serif'; ctx.textAlign = 'center'; shadowedText(e.text, e.x, e.y - p * 40, 6); ctx.globalAlpha = 1; }
     if (e.kind === 'shadeFloat') {
       const boss = S && S.standoff && S.standoff.boss;
       const x = boss ? G.colX + G.colW / 2 : vis.shadeAt.x, y = (boss ? H * 0.27 : vis.shadeAt.y) + (e.dy || 0);
-      ctx.globalAlpha = 1 - p * p; ctx.fillStyle = e.color; ctx.font = 'bold 18px Georgia, serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.fillText(e.text, x, y - p * 34); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1 - p * p; ctx.fillStyle = e.color; ctx.font = 'bold 18px Georgia, serif'; ctx.textAlign = 'center'; shadowedText(e.text, x, y - p * 34, 8); ctx.globalAlpha = 1;
     }
     if (e.kind === 'drops') { // oil drops fly from the subject (or from around) into the lantern
       ctx.fillStyle = '#ffb648';
@@ -791,14 +830,49 @@ function frame(now) {
     if (e.kind === 'sparkle') { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 10; i++) { const a = i * 0.63 + p * 2; const r = 60 * (1 - p); ctx.globalAlpha = 1 - p; ctx.drawImage(sprites.fox, vis.lanternAt.x + Math.cos(a) * r - 8, vis.lanternAt.y + Math.sin(a) * r - 8, 16, 16); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     if (e.kind === 'banner') {
       const a = Math.sin(Math.PI * Math.min(1, p * 1.05));
-      ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#e9e4d4'; ctx.shadowColor = '#000'; ctx.shadowBlur = 12;
-      ctx.font = '26px "Iowan Old Style", Palatino, Georgia, serif'; ctx.fillText(e.text, G.colX + G.colW / 2, H * 0.46);
-      ctx.font = 'italic 14px "Iowan Old Style", Palatino, Georgia, serif'; ctx.fillStyle = '#9aa3b8'; ctx.fillText(e.sub, G.colX + G.colW / 2, H * 0.46 + 24);
+      ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#e9e4d4';
+      ctx.font = '26px "Iowan Old Style", Palatino, Georgia, serif'; shadowedText(e.text, G.colX + G.colW / 2, H * 0.46, 12);
+      ctx.font = 'italic 14px "Iowan Old Style", Palatino, Georgia, serif'; ctx.fillStyle = '#9aa3b8'; shadowedText(e.sub, G.colX + G.colW / 2, H * 0.46 + 24, 12);
       ctx.restore();
     }
     if (e.kind === 'flash') { ctx.fillStyle = `rgba(0,0,0,${(bossOn() ? 0.6 : 0.35) * (1 - p)})`; ctx.fillRect(0, 0, W, H); }
   }
   if (won) { ctx.fillStyle = `rgba(255,226,168,${0.14 * dawnEase})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// Centred text with a soft black shadow, in the context's current font, fill and alpha. A canvas shadow
+// is blurred anew on every draw, which is costly, so the shadow of each string is blurred once into a small
+// bitmap and copied; the text itself is drawn over it as before. The order (shadow, then text, both at the
+// current alpha) is the one fillText with shadowBlur uses.
+// The bitmap is made in device pixels with no transform (the font size is multiplied by the pixel density),
+// so the shadow's offset and blur mean the same in every browser. It is twice as wide as the text: the text
+// is drawn in the left half and its shadow is offset into the right half, which is the part that is kept.
+// Nothing is drawn outside the bitmap, so no browser can skip it as off-screen.
+const shadowCache = new Map();
+function shadowedText(text, x, y, blur) {
+  text = String(text);
+  if (LIVE) { ctx.shadowColor = '#000'; ctx.shadowBlur = blur; ctx.fillText(text, x, y); ctx.shadowBlur = 0; return; }
+  const key = ctx.font + '|' + blur + '|' + DPR + '|' + text;
+  let sh = shadowCache.get(key);
+  if (!sh) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    g.font = ctx.font; g.textAlign = 'center';
+    const m = g.measureText(text);
+    const pad = Math.ceil(blur * 1.5 + 3);
+    const left = Math.ceil(m.actualBoundingBoxLeft) + pad, right = Math.ceil(m.actualBoundingBoxRight) + pad;
+    const up = Math.ceil(m.actualBoundingBoxAscent) + pad, down = Math.ceil(m.actualBoundingBoxDescent) + pad;
+    const wD = Math.ceil((left + right) * DPR), hD = Math.ceil((up + down) * DPR);
+    c.width = 2 * wD; c.height = hD;
+    g.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => n * DPR + 'px'); g.textAlign = 'center'; g.fillStyle = '#000';
+    g.shadowColor = '#000'; g.shadowBlur = blur; g.shadowOffsetX = wD; // device pixels: the transform is the identity
+    g.fillText(text, left * DPR, up * DPR);
+    sh = { c, wD, hD, left, up, w: wD / DPR, h: hD / DPR };
+    if (shadowCache.size > 48) shadowCache.clear();
+    shadowCache.set(key, sh);
+  }
+  ctx.drawImage(sh.c, sh.wD, 0, sh.wD, sh.hD, x - sh.left, y - sh.up, sh.w, sh.h);
+  ctx.fillText(text, x, y);
 }
 
 // A foreground hill under the stage, dressed for the region; it rises in as the stage opens.
@@ -815,11 +889,14 @@ function drawStageGround(G, time, a, region, atY) {
   ctx.lineTo(W + 10, H + 10); ctx.closePath(); ctx.fill();
   // grass / reeds / rubble / frost along the crest
   ctx.strokeStyle = `rgba(${tint.map((c) => c + 40).join(',')},0.8)`; ctx.lineWidth = 1;
+  // one path for every blade (they never touch, so this looks the same as one stroke per blade)
+  ctx.beginPath();
   for (let i = 0; i < W / 9; i++) {
     const x = i * 9 + ((i * 37) % 7), base = gy + 6 + 10 * Math.sin(x / 90 + region) + 6 * Math.sin(x / 33 + region * 2) - (Math.abs(x - G.colX - G.colW / 2) < G.colW * 0.45 ? 8 : 0);
     const hgt = region === 1 ? 9 + (i % 5) * 3 : region === 3 ? 3 : 4 + (i % 3) * 2;
-    ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x + Math.sin(time * 1.3 + i) * (region === 3 ? 2 : 1), base - hgt); ctx.stroke();
+    ctx.moveTo(x, base); ctx.lineTo(x + Math.sin(time * 1.3 + i) * (region === 3 ? 2 : 1), base - hgt);
   }
+  ctx.stroke();
   if (region === 2) { ctx.fillStyle = 'rgba(70,70,84,0.9)'; for (const fx of [0.08, 0.92]) { const x = W * fx; ctx.fillRect(x - 6, gy - 30, 12, 40); ctx.fillRect(x - 9, gy - 34, 18, 5); } }
   ctx.restore();
 }

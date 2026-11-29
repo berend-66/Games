@@ -438,7 +438,7 @@ Breather: the instance is drawn at its current (scaled) footprint; a second, fai
 | Seam halo | on | off |
 | Needle band | on | static beam |
 
-The default is High on desktop and Low on touch devices. If the mean frame time over any 3 s of play exceeds 28 ms on High, the game switches to Low once and shows a toast. The choice is stored. Expected draw calls: sky, stars, dunes, blocks, breather outlines, needle, ghost = 7.
+The default is High on desktop and Low on touch devices. While climbing on High the game checks every 1.5 s of frames: if the mean frame time is over 21 ms, or more than 8% of the frames took over 1.5x the median frame interval, it lowers the render resolution step by step (down to a pixel ratio of 1, or 0.75 on a 1x screen) and then switches to Low with a toast. That switch lasts for the session only; the stored quality is the player's own choice (see README, Performance). Expected draw calls: sky, stars, dunes, blocks, breather outlines, needle, ghost = 7.
 
 ---
 

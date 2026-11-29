@@ -20,6 +20,13 @@ export function phase(b, tick) {
   return { u: m / periodH, n: Math.floor(h / periodH) };
 }
 
+// phase(b, tick).u without the object (the renderer calls it for every moving block every frame).
+export function phaseU(b, tick) {
+  const periodH = HALF_TPB * b.P;
+  const h = 2 * tick - Math.round(HALF_TPB * b.o);
+  return (((h % periodH) + periodH) % periodH) / periodH;
+}
+
 export function pose(b, tick, out) {
   const o = out || {};
   o.x = b.x; o.y = b.y; o.z = b.z; o.hx = b.hx; o.hz = b.hz; o.yaw = b.yaw || 0; o.depth = b.depth;

@@ -26,6 +26,21 @@ export function nodeXY(L, id) {
 
 // Region tints for the map: a faint wash behind the nodes so the five regions read apart.
 const TINT = ['rgba(255,150,80,0.05)', 'rgba(90,170,150,0.06)', 'rgba(170,160,200,0.06)', 'rgba(150,180,230,0.06)', 'rgba(230,235,240,0.06)'];
+// The wash only changes from top to bottom, so it is painted once per region into a strip one pixel wide
+// and stretched over the map (much less work than filling a gradient on every frame).
+const washStrips = [];
+function washStrip(region) {
+  if (!washStrips[region]) {
+    const c = document.createElement('canvas');
+    c.width = 1; c.height = 64;
+    const g = c.getContext('2d');
+    const wash = g.createLinearGradient(0, 0, 0, 64);
+    wash.addColorStop(0, 'rgba(0,0,0,0)'); wash.addColorStop(0.5, TINT[region]); wash.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = wash; g.fillRect(0, 0, 1, 64);
+    washStrips[region] = c;
+  }
+  return washStrips[region];
+}
 // How lit a point is by the lantern: 1 inside the glow, falling off to 0 outside it.
 function litAt(o, p) {
   if (!o.lantern || !o.glow) return 0;
@@ -52,9 +67,7 @@ export function drawMap(ctx, S, L, o) {
   ctx.lineCap = 'round';
   // region wash
   const top = L.pos[R.waystone].y - 40, bot = L.start.y + 30;
-  const wash = ctx.createLinearGradient(0, top, 0, bot);
-  wash.addColorStop(0, 'rgba(0,0,0,0)'); wash.addColorStop(0.5, TINT[L.region]); wash.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = wash; ctx.fillRect(L.start.x - 260, top, 520, bot - top);
+  ctx.drawImage(washStrip(L.region), L.start.x - 260, top, 520, bot - top);
   const edgeA = (a, b) => 0.32 + 0.4 * Math.max(litAt(o, a), litAt(o, b)); // brighter inside the lantern's reach
   // edges from the start point
   for (const id of R.rows[0]) {

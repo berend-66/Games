@@ -12,8 +12,12 @@ export function sunDirection(f, out = new THREE.Vector3()) {
   return out.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
 }
 
+// Parsed once, on first use (this runs every frame). Not at module load: render.js turns colour
+// management off after its imports run, and a colour parsed before that would be converted.
+let FOG_DUSK = null, FOG_NIGHT = null;
 export function fogColor(f, out = new THREE.Color()) {
-  return out.copy(col(C.fogDusk)).lerp(col(C.fogNight), Math.min(1, Math.max(0, (f - 0.15) / 0.85)));
+  if (!FOG_DUSK) { FOG_DUSK = col(C.fogDusk); FOG_NIGHT = col(C.fogNight); }
+  return out.copy(FOG_DUSK).lerp(FOG_NIGHT, Math.min(1, Math.max(0, (f - 0.15) / 0.85)));
 }
 
 export function makeSky() {
@@ -22,8 +26,12 @@ export function makeSky() {
     uHorizon: { value: col(C.horizon) }, uSun: { value: col(C.sun) }, uNight: { value: col(C.fogNight) },
     uSunDir: { value: sunDirection(0) }, uDusk: { value: 0 },
   };
+  // The dome sits on the far plane (depth 1.0) and is drawn AFTER the opaque blocks and dunes, with
+  // the depth test on, so its shader only runs on the pixels nothing else covers (early depth
+  // rejection). Drawn first without a depth test it shaded every pixel of the screen and was then
+  // painted over. The picture is the same: it is opaque and only fills what is left.
   const mat = new THREE.ShaderMaterial({
-    uniforms, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() {
@@ -57,7 +65,7 @@ export function makeSky() {
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 16, 12), mat);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  mesh.renderOrder = 100;            // last of the opaque objects (the transparent ones come after anyway)
   return {
     mesh,
     update(f, camPos) { uniforms.uDusk.value = f; sunDirection(f, uniforms.uSunDir.value); mesh.position.copy(camPos); },

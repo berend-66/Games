@@ -33,7 +33,12 @@ function solverFor(S, b) {
   const len = L.cycle.length;
   // state: dread, turn, i, oil, ff, forced, screech, threads, salt, mercy, blaze
   function go(dread, turn, i, oil, ff, forced, screech, threads, salt, mercy, blaze) {
-    const k = dread + ',' + turn + ',' + i + ',' + oil + ',' + (ff ? 1 : 0) + (forced ? 1 : 0) + (screech ? 1 : 0) + (salt ? 1 : 0) + (blaze ? 1 : 0) + ',' + threads + ',' + mercy;
+    // the memo key packed into one integer (much cheaper than building a string for every state visited);
+    // a state outside the packed ranges falls back to a string key
+    const flags = (ff ? 16 : 0) + (forced ? 8 : 0) + (screech ? 4 : 0) + (salt ? 2 : 0) + (blaze ? 1 : 0);
+    const k = (dread | 0) === dread && (oil | 0) === oil && dread >= 0 && dread < 1024 && turn < 32 && i < 64 && oil >= 0 && oil < 256 && threads < 32 && mercy < 4
+      ? ((((((dread * 32 + turn) * 64 + i) * 256 + oil) * 32 + flags) * 32 + threads) * 4 + mercy)
+      : dread + ',' + turn + ',' + i + ',' + oil + ',' + flags + ',' + threads + ',' + mercy;
     const hit = memo.get(k);
     if (hit !== undefined) return hit;
     memo.set(k, 0); // guards cycles (there are none: every non-screech action advances the turn)

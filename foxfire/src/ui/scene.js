@@ -38,6 +38,7 @@ function makeSprite(size, stops) {
 }
 export const sprites = {};
 export function initSprites() {
+  skyStrip = document.createElement('canvas');
   sprites.lantern = makeSprite(256, [[0, 'rgba(255,243,196,0.9)'], [0.12, 'rgba(255,182,72,0.55)'], [0.45, 'rgba(224,112,42,0.16)'], [1, 'rgba(224,112,42,0)']]);
   sprites.fox = makeSprite(128, [[0, 'rgba(125,255,176,0.9)'], [0.3, 'rgba(47,191,138,0.4)'], [1, 'rgba(47,191,138,0)']]);
   sprites.fly = makeSprite(32, [[0, 'rgba(236,255,190,1)'], [0.3, 'rgba(216,255,154,0.5)'], [1, 'rgba(216,255,154,0)']]);
@@ -147,9 +148,20 @@ function buildGeo(region, W, H) {
     }
     const rim = new Path2D();
     pts.forEach(([x, y], i) => (i ? rim.lineTo(x, y) : rim.moveTo(x, y)));
-    layers.push({ path: p, pale, notch, leaves, pts, rim });
+    // the highest point anything on this layer can reach: its ridge line less the tallest tree or ruin
+    // (layer 0 has no trees; birches stand up to twice a tree's height; ruins reach 120 * sc)
+    const tall = L === 0 ? 4 : Math.max((region === 4 ? 2 : 1.05) * (55 + 18 * L) * sc, L >= 2 ? 130 * sc : 0) + 8;
+    const top = Math.min(...pts.map((q) => q[1])) - tall;
+    layers.push({ path: p, pale, notch, leaves, pts, rim, top, lineBottom: Math.max(...pts.map((q) => q[1])) });
+  }
+  // a layer is hidden below the lowest point of the next layer's ridge line (that layer is opaque there)
+  for (let L = 0; L < 4; L++) {
+    const lay = layers[L];
+    if (L >= 1) lay.top = Math.min(lay.top, yAt(layers[L - 1].pts, W * 0.5) + 6 - 30 - 2); // its band of mist
+    lay.bottom = L < 3 ? layers[L + 1].lineBottom + 16 : H;
   }
   const water = region === 1 ? { y: bases[2] * H + 18 * (H / 800), h: 26 * (H / 800) } : null;
+  if (water) layers[2].bottom = Math.max(layers[2].bottom, water.y + water.h + 2);
   const frost = [];
   if (region === 4) for (let i = 0; i < 90; i++) frost.push([r() * W, (0.82 + r() * 0.18) * H]);
   return { layers, water, frost };
@@ -157,11 +169,128 @@ function buildGeo(region, W, H) {
 
 const FLIES = (() => { const r = generator(xmur3('flies')); return Array.from({ length: 40 }, () => ({ a: r() * 6.28, b: r() * 6.28, fx: 0.05 + r() * 0.08, fy: 0.04 + r() * 0.07, x: r(), y: 0.35 + r() * 0.6, per: 2 + r() * 2, ph: r() * 4 })); })();
 
+// Alphas that drift with the night are rounded to the 1/255 steps a canvas stores anyway, so a layer's
+// bitmap is repainted a handful of times while the sky changes after a step, not on every frame.
+const q255 = (a) => (Math.round(clamp(a, 0, 1) * 255) / 255).toFixed(4);
+// Everything a ridge layer's look depends on, as strings: the bitmap is reused while they stay the same.
+function layerStyle(L, o, c, hor, mid, night, cast, mp) {
+  const st = { fill: css(c), band: null, rim: null, birch: null, water: null };
+  if (L >= 1 && L <= 2 && !o.noMist) {
+    const ma = 0.05 + 0.08 * night;
+    st.band = [css([180, 195, 225], 0), `rgba(${mix([180, 195, 225], cast, 0.25).join(',')},${q255(ma)})`, css([180, 195, 225], 0)];
+  }
+  if (L < 3) st.rim = `rgba(${mix([200, 215, 245], cast, 0.3).join(',')},${q255((0.1 + 0.22 * night) * (1 - L * 0.28) * (mp > 0 && mp < 1 ? 1 : 0.5))})`;
+  if (o.region === 4) st.birch = [css(mix(mix([150, 160, 150], hor, 0.3), RIDGE_RGB[L], 0.5 - L * 0.1), 0.55), css(mix(mix([214, 218, 224], hor, 0.2), RIDGE_RGB[L], 0.5 - L * 0.12), 0.92), css(RIDGE_RGB[3], 0.85)];
+  if (L === 2 && geo.water) st.water = [css(mix(hor, [10, 16, 30], 0.35), 0.9), css(mix(mid, [6, 10, 20], 0.6), 0.95)];
+  st.key = [st.fill, st.band, st.rim, st.birch, st.water].join('|');
+  return st;
+}
+// One ridge layer in layer coordinates (the caller applies the parallax offset): the band of mist in the
+// hollow in front of it, the ridge and its trees, the moonlit rim, birches on the Paling, the marsh water.
+function paintLayer(g, L, st, W) {
+  const lay = geo.layers[L];
+  if (st.band) {
+    const y = yAt(geo.layers[L - 1].pts, W * 0.5) + 6;
+    const mg = g.createLinearGradient(0, y - 30, 0, y + 30);
+    mg.addColorStop(0, st.band[0]); mg.addColorStop(0.5, st.band[1]); mg.addColorStop(1, st.band[2]);
+    g.fillStyle = mg; g.fillRect(-40, y - 30, W + 80, 60);
+  }
+  g.fillStyle = st.fill;
+  g.fill(lay.path);
+  if (st.rim) { g.strokeStyle = st.rim; g.lineWidth = 1.2; g.stroke(lay.rim); }
+  if (st.birch) {
+    g.fillStyle = st.birch[0]; g.fill(lay.leaves);
+    g.fillStyle = st.birch[1]; g.fill(lay.pale);
+    g.fillStyle = st.birch[2]; g.fill(lay.notch);
+  }
+  if (st.water) {
+    const w = geo.water;
+    const wg = g.createLinearGradient(0, w.y, 0, w.y + w.h);
+    wg.addColorStop(0, st.water[0]); wg.addColorStop(1, st.water[1]);
+    g.fillStyle = wg; g.fillRect(-40, w.y, W + 80, w.h);
+  }
+}
+// The bitmap of one layer covers x from -PAD to W+PAD (room for the parallax offset) and only the rows the
+// layer can show: from its highest tree or ruin down to where the next, opaque layer covers it.
+// At rest the bitmap is painted with the same sub-pixel offset the layer sits at, then copied to whole
+// device pixels, so it is the same picture as drawing the paths directly. While walking it is copied at
+// the moving sub-pixel offset instead of being repainted.
+const PAD = 44;
+let skyKey = '', skyStrip = null;
+const layerCache = [];
+export const layerStats = { repaints: 0 };
+// A repaint refills paths of up to 5,000 segments, so repaints that only follow the sky's colour are spread
+// out: none while walking (the bitmaps slide at sub-pixel offsets then and the colours drift by a level or
+// two at most), and at rest at most one every REPAINT_GAP seconds or REPAINT_FRAMES frames, whichever comes
+// first (the frame count keeps a frozen clock from stalling them). The sky eases for a second or so after a
+// step, so this is about 15 repaints a second instead of one on every frame. A new screen size, pixel
+// density or region repaints every layer at once.
+const REPAINT_GAP = 0.066, REPAINT_FRAMES = 8;
+let frameNo = 0, lastRepaintAt = -Infinity, lastRepaintFrame = -Infinity;
+function pickRepaint(layers, W, H, dpr, atRest, now) {
+  frameNo++;
+  const box = geoKey + ':' + dpr;
+  let pick = -1, oldest = Infinity;
+  for (let L = 0; L < 4; L++) {
+    const lc = layerCache[L], { dx, st } = layers[L];
+    const devDx = dx * dpr, fb = devDx - Math.floor(devDx);
+    if (!lc || lc.box !== box) { layerBitmap(L, st, W, H, dpr, fb, box); continue; } // nothing to show yet
+    const fresh = lc.key === st.key && (!atRest || lc.fb === fb);
+    if (fresh) { lc.staleSince = 0; continue; }
+    if (!lc.staleSince) lc.staleSince = frameNo;
+    if (lc.staleSince < oldest) { oldest = lc.staleSince; pick = L; }
+  }
+  if (pick < 0 || !atRest) return;
+  if (!(now - lastRepaintAt >= REPAINT_GAP || now < lastRepaintAt || frameNo - lastRepaintFrame >= REPAINT_FRAMES)) return;
+  lastRepaintAt = now; lastRepaintFrame = frameNo;
+  const { dx, st } = layers[pick];
+  const devDx = dx * dpr;
+  layerBitmap(pick, st, W, H, dpr, devDx - Math.floor(devDx), box);
+}
+function layerBitmap(L, st, W, H, dpr, fb, box) {
+  const lay = geo.layers[L];
+  const padD = Math.ceil(PAD * dpr);
+  let lc = layerCache[L];
+  if (!lc || lc.box !== box) {
+    const topD = Math.max(0, Math.floor(lay.top * dpr)), botD = Math.min(Math.ceil(H * dpr), Math.ceil(lay.bottom * dpr));
+    const canvas = (lc && lc.canvas) || document.createElement('canvas');
+    canvas.width = Math.ceil((W + 2 * PAD) * dpr) + 2; canvas.height = Math.max(1, botD - topD);
+    lc = layerCache[L] = { canvas, g: canvas.getContext('2d'), box, topD, padD, key: null, fb: 0, staleSince: 0 };
+  }
+  const g = lc.g;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, lc.canvas.width, lc.canvas.height);
+  g.setTransform(dpr, 0, 0, dpr, padD + fb, -lc.topD);
+  paintLayer(g, L, st, W);
+  lc.key = st.key; lc.fb = fb; lc.staleSince = 0;
+  layerStats.repaints++;
+  return lc;
+}
+
 export function drawBack(ctx, W, H, o) {
   const [top, mid, hor] = skyColors(o.t);
-  const g = ctx.createLinearGradient(0, 0, 0, H * 0.6);
-  g.addColorStop(0, css(top)); g.addColorStop(0.5, css(mid)); g.addColorStop(1, css(hor));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (o.live) {
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+    g.addColorStop(0, css(top)); g.addColorStop(0.5, css(mid)); g.addColorStop(1, css(hor));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else {
+    // The sky gradient only changes from top to bottom, so it is painted into a strip one pixel wide and
+    // stretched across the screen: the same picture, for a fraction of the work of filling a gradient.
+    const d = o.dpr || 1, wD = Math.round(W * d), hD = Math.round(H * d);
+    const k = css(top) + css(mid) + css(hor) + ':' + H + ':' + d;
+    if (k !== skyKey) {
+      skyKey = k;
+      skyStrip.width = 1; skyStrip.height = hD;
+      const sg = skyStrip.getContext('2d');
+      sg.setTransform(d, 0, 0, d, 0, 0);
+      const g = sg.createLinearGradient(0, 0, 0, H * 0.6);
+      g.addColorStop(0, css(top)); g.addColorStop(0.5, css(mid)); g.addColorStop(1, css(hor));
+      sg.fillStyle = g; sg.fillRect(0, 0, W, H);
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(skyStrip, 0, 0, wD, hD);
+    ctx.restore();
+  }
   const time = o.time;
   // stars
   const sa = clamp(0.9 - Math.abs(o.t - 0.5) * 1.9, 0, 1);
@@ -204,45 +333,42 @@ export function drawBack(ctx, W, H, o) {
     for (let k = -4; k <= 4; k++) { ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + k * W * 0.2 - W * 0.05, H); ctx.lineTo(sx + k * W * 0.2 + W * 0.05, H); ctx.closePath(); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
-  // ridges
+  // ridges: each layer is painted once into its own bitmap (see paintLayer) and copied to the screen every
+  // frame; it is repainted only when its colours, the screen size or its resting offset change.
   const key = o.region + ':' + W + ':' + H;
   if (key !== geoKey) { geo = buildGeo(o.region, W, H); geoKey = key; }
   const par = [0, 4, 9, 16];
   const night = clamp(1 - Math.abs(o.t - 0.5) * 2.6, 0, 1); // 1 in the deep middle of the night
   const cast = REGION_CAST[o.region] || REGION_CAST[0];
+  const dpr = o.dpr || 1;
+  const layers = [];
   for (let L = 0; L < 4; L++) {
-    let c = mix(hex(RIDGE[L]), hor, 0.3 - L * 0.06);
+    let c = mix(RIDGE_RGB[L], hor, 0.3 - L * 0.06);
     // lift the far ridges at night and tint them by region, so layers and regions read apart
     c = mix(c, cast, night * [0.42, 0.3, 0.2, 0.1][L]);
-    ctx.save(); ctx.translate((o.parallax || 0) * par[L], 0);
-    // a band of mist settles in the hollow in front of each far ridge
-    if (L >= 1 && L <= 2 && !o.noMist) {
-      const y = yAt(geo.layers[L - 1].pts, W * 0.5) + 6;
-      const mg = ctx.createLinearGradient(0, y - 30, 0, y + 30);
-      const ma = 0.05 + 0.08 * night;
-      mg.addColorStop(0, css([180, 195, 225], 0)); mg.addColorStop(0.5, css(mix([180, 195, 225], cast, 0.25), ma)); mg.addColorStop(1, css([180, 195, 225], 0));
-      ctx.fillStyle = mg; ctx.fillRect(-40, y - 30, W + 80, 60);
+    layers.push({ dx: (o.parallax || 0) * par[L], st: layerStyle(L, o, c, hor, mid, night, cast, mp) });
+  }
+  // While the sky changes after a step, the layers' colours move by one step of 8-bit colour at a time;
+  // out-of-date layers are repainted one at a time (the one waiting longest first, see pickRepaint), the
+  // others show their bitmap a colour step behind for a moment.
+  if (!o.live) pickRepaint(layers, W, H, dpr, !o.moving, time);
+  for (let L = 0; L < 4; L++) {
+    const { dx, st } = layers[L];
+    if (o.live) { // draw straight to the screen (the old way; ?live=1, for checking the two look alike)
+      ctx.save(); ctx.translate(dx, 0); paintLayer(ctx, L, st, W); ctx.restore();
+    } else {
+      const lc = layerCache[L];
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(lc.canvas, dx * dpr - lc.fb - lc.padD, lc.topD);
+      ctx.restore();
     }
-    ctx.fillStyle = css(c);
-    ctx.fill(geo.layers[L].path);
-    // a moonlit rim along each ridge line
-    if (L < 3) {
-      ctx.strokeStyle = css(mix([200, 215, 245], cast, 0.3), (0.1 + 0.22 * night) * (1 - L * 0.28) * (mp > 0 && mp < 1 ? 1 : 0.5));
-      ctx.lineWidth = 1.2; ctx.stroke(geo.layers[L].rim);
-    }
-    if (o.region === 4) {
-      ctx.fillStyle = css(mix(mix([150, 160, 150], hor, 0.3), RIDGE_RGB[L], 0.5 - L * 0.1), 0.55); ctx.fill(geo.layers[L].leaves);
-      ctx.fillStyle = css(mix(mix([214, 218, 224], hor, 0.2), RIDGE_RGB[L], 0.5 - L * 0.12), 0.92); ctx.fill(geo.layers[L].pale);
-      ctx.fillStyle = css(RIDGE_RGB[3], 0.85); ctx.fill(geo.layers[L].notch);
-    }
-    if (L === 2 && geo.water) {
+    // moonlight glinting on the marsh water moves, so it is drawn live on top of the layer's bitmap
+    if (L === 2 && geo.water && mp > 0 && mp < 1) {
       const w = geo.water;
-      const wg = ctx.createLinearGradient(0, w.y, 0, w.y + w.h);
-      wg.addColorStop(0, css(mix(hor, [10, 16, 30], 0.35), 0.9)); wg.addColorStop(1, css(mix(mid, [6, 10, 20], 0.6), 0.95));
-      ctx.fillStyle = wg; ctx.fillRect(-40, w.y, W + 80, w.h);
-      if (mp > 0 && mp < 1) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#dfe6ff'; const mx = W * (0.1 + 0.8 * mp); for (let k = 0; k < 6; k++) ctx.fillRect(mx - 12 + Math.sin(time * 2 + k) * 3, w.y + 3 + k * 4, 24 - k * 3, 1.5); ctx.globalAlpha = 1; }
+      ctx.save(); ctx.translate(dx, 0);
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#dfe6ff'; const mx = W * (0.1 + 0.8 * mp); for (let k = 0; k < 6; k++) ctx.fillRect(mx - 12 + Math.sin(time * 2 + k) * 3, w.y + 3 + k * 4, 24 - k * 3, 1.5); ctx.globalAlpha = 1;
+      ctx.restore();
     }
-    ctx.restore();
   }
   if (geo.frost.length) {
     ctx.fillStyle = 'rgba(220,235,255,0.5)';
@@ -265,14 +391,50 @@ export function drawBack(ctx, W, H, o) {
 export function drawVignette(ctx, W, H, o) {
   const { x, y } = o.lantern;
   const r = o.radius * (o.reduced ? 1 : 1 + 0.03 * Math.sin(o.time * 11) * Math.sin(o.time * 3.7));
-  const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
   const a = o.alpha ?? 0.55;
-  g.addColorStop(0, 'rgba(3,5,10,0)');
-  g.addColorStop(0.45, 'rgba(3,5,10,0)');
-  g.addColorStop(0.8, `rgba(3,5,10,${a * 0.6})`);
-  g.addColorStop(1, `rgba(3,5,10,${a})`);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  const edge = `rgba(3,5,10,${a})`;
+  if (o.live) { // the plain version (kept for the equivalence check, ?live=1)
+    const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+    g.addColorStop(0, 'rgba(3,5,10,0)');
+    g.addColorStop(0.45, 'rgba(3,5,10,0)');
+    g.addColorStop(0.8, `rgba(3,5,10,${a * 0.6})`);
+    g.addColorStop(1, edge);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return;
+  }
+  // The same picture for less work: beyond radius r the gradient is one flat colour (its last stop), so the
+  // screen outside the gradient's square is filled flat, and the square itself is copied from a picture of
+  // the gradient made once (VIG_N pixels across, scaled to the radius, its alpha scaled by globalAlpha).
+  // The square is snapped outwards to whole device pixels, so it meets the flat bands without a seam.
+  const d = o.dpr || 1;
+  const x0 = Math.floor((x - r) * d) / d, y0 = Math.floor((y - r) * d) / d, x1 = Math.ceil((x + r) * d) / d, y1 = Math.ceil((y + r) * d) / d;
+  ctx.fillStyle = edge;
+  ctx.beginPath();
+  if (y0 > 0) ctx.rect(0, 0, W, Math.min(H, y0));
+  if (y1 < H) ctx.rect(0, Math.max(0, y1), W, H - Math.max(0, y1));
+  const sy0 = Math.max(0, y0), sh = Math.min(H, y1) - sy0;
+  if (sh > 0 && x0 > 0) ctx.rect(0, sy0, Math.min(W, x0), sh);
+  if (sh > 0 && x1 < W) ctx.rect(Math.max(0, x1), sy0, W - Math.max(0, x1), sh);
+  ctx.fill();
+  if (!vigSprite) vigSprite = makeVignetteSprite();
+  const k = VIG_R / r, c = VIG_N / 2; // sprite pixels per css pixel; the sprite's centre
+  const ga = ctx.globalAlpha;
+  ctx.globalAlpha = ga * a;
+  ctx.drawImage(vigSprite, c + (x0 - x) * k, c + (y0 - y) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
+  ctx.globalAlpha = ga;
+}
+// The darkness gradient at full strength (alpha 1 at its edge), radius VIG_R in a VIG_N square; the margin
+// around the circle holds the flat edge colour, so the copied square may reach a pixel past the radius.
+const VIG_N = 544, VIG_R = 256;
+let vigSprite = null;
+function makeVignetteSprite() {
+  const c = document.createElement('canvas');
+  c.width = c.height = VIG_N;
+  const g = c.getContext('2d');
+  const m = VIG_N / 2;
+  const gr = g.createRadialGradient(m, m, VIG_R * 0.15, m, m, VIG_R);
+  gr.addColorStop(0, 'rgba(3,5,10,0)'); gr.addColorStop(0.45, 'rgba(3,5,10,0)'); gr.addColorStop(0.8, 'rgba(3,5,10,0.6)'); gr.addColorStop(1, 'rgba(3,5,10,1)');
+  g.fillStyle = gr; g.fillRect(0, 0, VIG_N, VIG_N);
+  return c;
 }
 
 export function drawLanternGlow(ctx, x, y, r, strength = 1) {

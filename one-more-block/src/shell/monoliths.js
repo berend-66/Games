@@ -2,7 +2,7 @@
 // position in metres, so they stay 3 cm wide whatever the block's size.
 import * as THREE from '../../vendor/three.module.js';
 import { CFG } from '../config.js';
-import { pose, phase, isMoving } from '../core/blocks.js';
+import { pose, phaseU, isMoving } from '../core/blocks.js';
 import { isPlacedCheckpoint } from '../core/scoring.js';
 
 const C = CFG.colors;
@@ -228,7 +228,7 @@ export function makeMonoliths(shared, maxCount = 160) {
       const b = blocks[i];
       writeInstance(mesh, i, poseAt(b, tick, alpha, P));
       // Countdown: the seams brighten over the beat before each action, flash on it, then fade.
-      const { u } = phase(b, tick);
+      const u = phaseU(b, tick);
       const half = b.kind === 'rotor' ? 1 : 0.5, uu = u % half;
       const act = uu < 0.25 ? 1 - uu * 4 : 0;
       const before = (half - uu) * b.P;                    // beats until the next action

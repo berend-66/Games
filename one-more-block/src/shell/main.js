@@ -21,6 +21,7 @@ import { makeHud, fmtTime } from './hud.js';
 import { showScreen, showOverlay, fillSummit, fillNight } from './screens.js';
 import { makeBuildUI } from './build-ui.js';
 import { installTestHooks } from './testhooks.js';
+import { makePerfHud } from './perfhud.js';
 
 const DT = 1 / CFG.tick.hz;
 const TPB = CFG.tick.perBeat;
@@ -79,13 +80,15 @@ const audio = new AudioEngine();
 const hud = makeHud();
 const feel = new CameraFeel();
 const camera = view.camera;
+// ?perf=1 shows frame times and draw calls (src/shell/perfhud.js); off, it is never created.
+const perfHud = new URLSearchParams(location.search).get('perf') === '1' ? makePerfHud(view) : null;
 
 const S = {
   screen: 'title', overlay: null, tower: null, info: null, run: null,
   acc: 0, manual: false, held: null, yaw: 0, pitch: -0.08,
   prev: { x: 0, y: 0, z: 0 }, worldTick: 0, worldAlpha: 0, duskOverride: null,
   record: null, ghost: null, pendingRestart: false, winAt: 0, lastFrame: 0,
-  fadeUntil: 0, frameTimes: [], frameWindowStart: 0, hintsShown: new Set(), buildResult: null, buildTimer: 0, buildSeq: 0, loadToken: 0,
+  fadeUntil: 0, fwSum: 0, fwN: 0, frameWindowStart: 0, hintsShown: new Set(), buildResult: null, buildTimer: 0, buildSeq: 0, loadToken: 0,
   buildBlock: null, signedBlock: null, titleTower: null, loadingJob: null, rotateDismissed: false, lastHeightMax: 0,
 };
 
@@ -246,8 +249,8 @@ function syncToggles() {
   const set = (id, on, txt) => { const b = $(id); b.setAttribute('aria-pressed', String(on)); if (txt) b.textContent = txt; };
   set('tglPractice', settings.practice, `PRACTICE: ${settings.practice ? 'ON' : 'OFF'}`);
   set('tglSound', !settings.muted, `SOUND: ${settings.muted ? 'OFF' : 'ON'}`); set('tglSound2', !settings.muted, settings.muted ? 'OFF' : 'ON');
-  set('tglQuality', settings.quality === 'high', `QUALITY: ${settings.quality.toUpperCase()}`);
-  set('tglQuality2', settings.quality === 'high', settings.quality.toUpperCase());
+  set('tglQuality', quality() === 'high', `QUALITY: ${quality().toUpperCase()}`);
+  set('tglQuality2', quality() === 'high', quality().toUpperCase());
   set('tglInvert', settings.invertY, settings.invertY ? 'ON' : 'OFF');
   set('tglMotion', settings.reduceMotion, settings.reduceMotion ? 'ON' : 'OFF');
   set('tglGhost', settings.ghost, settings.ghost ? 'ON' : 'OFF');
@@ -256,11 +259,17 @@ function syncToggles() {
   input.st.sensitivity = settings.sensitivity; input.st.invertY = settings.invertY; feel.reduce = settings.reduceMotion;
 }
 function toggleMute() { settings.muted = !settings.muted; audio.setMuted(settings.muted); saveSettings(); syncToggles(); }
+// autoLow: the frame-rate watcher (watchFrameRate) switched this session to Low. It is not saved,
+// so settings.quality keeps the player's own choice. watchOff: the player picked a quality by hand
+// after that, so the watcher leaves this session alone.
+let autoLow = false, watchOff = false;
+const quality = () => (autoLow ? 'low' : settings.quality);
 function setQuality(q, why) {
-  settings.quality = q; view.setQuality(q); saveSettings(); syncToggles();
+  if (autoLow) watchOff = true;
+  autoLow = false; settings.quality = q; view.setQuality(q); saveSettings(); syncToggles();
   if (why) hud.toast(why);
 }
-function toggleQuality() { setQuality(settings.quality === 'high' ? 'low' : 'high'); hud.toast(`QUALITY: ${settings.quality.toUpperCase()}`); }
+function toggleQuality() { setQuality(quality() === 'high' ? 'low' : 'high'); hud.toast(`QUALITY: ${settings.quality.toUpperCase()}`); }
 
 // ---------------------------------------------------------------- screens
 function setStatus(t) { $('titleStatus').textContent = t || ''; }
@@ -300,7 +309,7 @@ function resume() {
   if (run && run.mode === 'night') { setScreen('night'); return; }
   setScreen('play');
   input.requestLock();
-  S.acc = 0;
+  S.acc = 0; audio.resync();
 }
 // Turning a phone to portrait mid-run pauses the run under the prompt; turning back (or PLAY IN
 // PORTRAIT) resumes it (review fix: the run used to keep ticking under the overlay).
@@ -399,7 +408,7 @@ function beginRun(tower, practice) {
   S.yaw = S.run.dir; S.pitch = -0.12;
   S.prev = { x: S.run.player.x, y: S.run.player.y, z: S.run.player.z };
   S.acc = 0; S.worldTick = 0; S.pendingRestart = false; S.winAt = 0; S.hintsShown = new Set(); S.aheadFrom = null;
-  S.frameTimes = []; S.frameWindowStart = performance.now();
+  S.fwSum = 0; S.fwN = 0; S.frameWindowStart = performance.now() + 1000;   // the first second (warm-up) does not count
   audio.resetMusic();
   getRecord(tower.id).then((r) => { S.record = r; hud.setBest(r ? r.bestHeight || 0 : 0); });
   S.ghost = null;
@@ -649,7 +658,11 @@ async function confirmBuild(name) {
 
 // ---------------------------------------------------------------- per-frame view
 const tmpV = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const P1 = {};
+const ghostSamples = [];
+for (let k = 0; k < 13; k++) ghostSamples.push({ x: 0, y: 0, z: 0, yaw: 0 });
+const ghostView = [];
 function nearestPlacedLabels() {
   const out = [];
   if (!S.tower || S.tower.placedCount === 0) return out;
@@ -696,8 +709,10 @@ function updateMarker(px, py, pz) {
 function updateGhost(tf) {
   const g = S.ghost;
   if (!g || !settings.ghost || !S.run || S.screen !== 'play') { view.ghost.mesh.visible = false; return; }
-  const samples = [];
-  for (let k = 0; k < 13; k++) { const s = sampleGhost(g, tf - k * 6); if (!s) break; samples.push({ ...s }); }
+  // The 13 trail samples reuse the same objects every frame (no garbage in the frame loop).
+  const samples = ghostView;
+  samples.length = 0;
+  for (let k = 0; k < 13; k++) { const s = sampleGhost(g, tf - k * 6, ghostSamples[k]); if (!s) break; samples.push(s); }
   if (!samples.length) { view.ghost.mesh.visible = false; return; }
   view.ghost.set(samples, view.pixelRatio(), stage.clientHeight || innerHeight);
 }
@@ -714,7 +729,7 @@ function placeCamera(dt, time) {
     camera.fov = 62; camera.updateProjectionMatrix();
     camera.lookAt(0, topY * 0.62, 0);
     // On wide screens the menu sits on the left, so turn the view to put the tower on the right.
-    if (camera.aspect > 1.25) camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), 0.32);
+    if (camera.aspect > 1.25) camera.rotateOnWorldAxis(UP, 0.32);
     return tf;
   }
   if (S.screen === 'build' || S.screen === 'summit' || S.screen === 'signed' || (run.mode === 'won' && S.screen !== 'play')) {
@@ -770,6 +785,7 @@ function aheadBlock() {
   if (b.role === 'rest') { const j = run.tower.blocks[b.junctionOf]; return j && j.next >= 0 ? j.next : -1; }
   return b.next >= 0 ? b.next : -1;
 }
+const NO_LABELS = [];
 function renderFrame(dt, time) {
   const run = S.run;
   const tf = placeCamera(dt, time);
@@ -780,7 +796,7 @@ function renderFrame(dt, time) {
   updateGhost(tf);
   view.render(time, tf / TPB);
   if (run && (S.screen === 'play' || S.screen === 'pause' || S.screen === 'build')) hud.update(run, tf, performance.now());
-  hud.labels(S.screen === 'play' || S.screen === 'build' || S.screen === 'signed' ? nearestPlacedLabels() : []);
+  hud.labels(S.tower && S.tower.placedCount > 0 && (S.screen === 'play' || S.screen === 'build' || S.screen === 'signed') ? nearestPlacedLabels() : NO_LABELS);
 
   // audio
   // Only feed the scheduler while the world clock moves (not while paused or stepped by tests).
@@ -797,7 +813,9 @@ function renderFrame(dt, time) {
 
 function frame(nowMs) {
   requestAnimationFrame(frame);
+  const t0 = perfHud ? performance.now() : 0;
   const now = nowMs / 1000;
+  const rawMs = S.lastFrame ? nowMs - S.lastFrame * 1000 : 1000 / 60;
   const dt = frameDt(S.lastFrame, now);
   S.lastFrame = now;
   applyLook();
@@ -816,14 +834,63 @@ function frame(nowMs) {
     if (run && run.mode !== 'play') run.tick = run.tick;        // the run's own clock stays frozen at its end
   }
   renderFrame(dt, now);
-  // automatic quality fallback
-  if (S.screen === 'play' && settings.quality === 'high' && !settings.autoLowDone && !S.manual) {
-    S.frameTimes.push(dt);
-    if (nowMs - S.frameWindowStart > 3000) {
-      const mean = S.frameTimes.reduce((a, b) => a + b, 0) / S.frameTimes.length;
-      if (mean > 0.028) { settings.autoLowDone = true; setQuality('low', 'Switched to Low quality for a smoother climb'); }
-      S.frameTimes = []; S.frameWindowStart = nowMs;
+  watchFrameRate(nowMs, rawMs);
+  if (perfHud) perfHud.frame(rawMs, performance.now() - t0, nowMs);
+}
+
+// Automatic quality fallback (while climbing on High, or on a Low it switched to itself). Every
+// 1.5 s it looks at the frames of that window. A window is slow when the average frame time is over
+// 21 ms (single frames clamped to 50 ms, so one hitch does not decide it), OR when more than 8% of
+// its frames took over 1.5x the usual frame interval (the median: the display's refresh when frames
+// are on time). The second rule catches a GPU at 50 to 58 fps on a 60 Hz screen: its average looks
+// fine but it drops several frames a second, which is what reads as stutter.
+// On a slow window it first lowers the render resolution, in steps sized to how slow the frames
+// are (down to a pixel ratio of 1 on a dense screen, 0.75 on a 1x screen), and only then switches
+// to Low, at no more pixels than High had come down to. The switch is for this session only (it
+// is not saved): a laptop that was briefly on battery, or held at 30 fps by the browser's energy
+// saver, starts on High again next time. After 20 s without a slow window the resolution steps back
+// up again; if that step brings a slow window within 5 s, it stays down for the session.
+// The fill rate of 2x DPR with MSAA is what most often runs a laptop GPU out of time; fewer pixels
+// keep the same picture, only a little softer.
+const WATCH_WINDOW_MS = 1500, WATCH_SLOW_MS = 21, WATCH_SETTLE_MS = 500, WATCH_LONG_FRAC = 0.08;
+const WATCH_UP_MS = 20000, WATCH_UP_FAIL_MS = 5000;
+const fwBuf = new Float32Array(1024), fwSort = new Float32Array(1024);     // frame intervals of the window
+const watchState = { lastSlow: 0, lastUp: -Infinity, upBlocked: false };
+function watchFrameRate(nowMs, rawMs) {
+  const watching = (settings.quality === 'high' || autoLow) && !settings.autoLowDone && !watchOff;
+  if (S.screen !== 'play' || !watching || S.manual || document.hidden) {
+    S.fwSum = 0; S.fwN = 0; S.frameWindowStart = Math.max(S.frameWindowStart, nowMs);
+    return;
+  }
+  if (nowMs < S.frameWindowStart) return;             // warm-up after a start or a resolution change
+  if (S.fwN < fwBuf.length) fwBuf[S.fwN] = rawMs;
+  S.fwSum += Math.min(rawMs, 50); S.fwN++;
+  if (nowMs - S.frameWindowStart < WATCH_WINDOW_MS) return;
+  const mean = S.fwSum / S.fwN, n = Math.min(S.fwN, fwBuf.length);
+  for (let i = 0; i < n; i++) fwSort[i] = fwBuf[i];
+  for (let i = n; i < fwSort.length; i++) fwSort[i] = Infinity;
+  fwSort.sort();
+  const median = fwSort[n >> 1];
+  let long = 0;
+  for (let i = 0; i < n; i++) if (fwBuf[i] > 1.5 * median) long++;
+  S.fwSum = 0; S.fwN = 0; S.frameWindowStart = nowMs;
+  if (mean > WATCH_SLOW_MS || long > WATCH_LONG_FRAC * n) {
+    if (nowMs - watchState.lastUp < WATCH_UP_FAIL_MS) watchState.upBlocked = true;     // the last step up did not hold
+    watchState.lastSlow = nowMs;
+    if (view.scale > view.minScale() + 1e-3) {
+      // pixel count roughly in proportion to the overshoot against 60 fps: scale by sqrt(16.7 / mean)
+      view.setScale(view.scale * Math.max(0.7, Math.min(0.9, Math.sqrt((1000 / 60) / mean))));
+      S.frameWindowStart = nowMs + WATCH_SETTLE_MS;
+    } else if (!autoLow) {
+      autoLow = true; view.setQuality('low', view.pixelRatio()); syncToggles();
+      hud.toast('Switched to Low quality for a smoother climb');
+      S.frameWindowStart = nowMs + WATCH_SETTLE_MS;
     }
+    return;
+  }
+  if (!watchState.upBlocked && view.scale < 1 - 1e-3 && nowMs - watchState.lastSlow > WATCH_UP_MS && nowMs - watchState.lastUp > WATCH_UP_MS) {
+    view.setScale(view.scale / 0.85); watchState.lastUp = nowMs;
+    S.frameWindowStart = nowMs + WATCH_SETTLE_MS;
   }
 }
 
@@ -880,7 +947,7 @@ function snapshot() {
     yaw: S.yaw, pitch: S.pitch, height: run ? heightOf(run) : 0,
     score: run ? { banked: run.score.banked, pending: run.score.pending, chain: run.score.chain, mult: multiplier(run.score) } : null,
     checkpointId: run ? run.checkpointId : null, falls: run ? run.falls : 0, ticksLeft: run ? ticksLeft(run) : null,
-    mode: run ? run.mode : null, practice: run ? run.practice : settings.practice, quality: settings.quality, muted: settings.muted,
+    mode: run ? run.mode : null, practice: run ? run.practice : settings.practice, quality: quality(), muted: settings.muted,
     tower: t ? { blocks: t.blocks.length, routeLength: t.route.length, placed: t.placedCount, parTicks: t.parTicks, nightTicks: t.nightTicks, topId: t.topId, summitId: t.summitId } : null,
     drawCalls: view.drawCalls, audio: audio.ctx ? audio.ctx.state : 'none', touchUI: touchUI(),
     streak: run ? run.score.streak : 0, hint: $('hint').textContent, hintsShown: Array.from(S.hintsShown), ahead: aheadBlock(),

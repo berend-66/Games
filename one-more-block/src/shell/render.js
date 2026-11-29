@@ -25,6 +25,11 @@ export function makeView(stage, isTouch) {
   const buildGhost = makeBuildGhost(shared);
   scene.add(sky.mesh, monoliths.mesh, monoliths.outlines, needle.mesh, ghost.mesh, marker, buildGhost.mesh);
   let stars = null, dunes = null, renderer = null, quality = null, aa = null;
+  // Render scale (1 = full resolution). The frame-rate watcher in main.js lowers it step by step on
+  // High when frames come too slowly (a GPU that cannot fill 2x DPR with MSAA), before it falls back
+  // to Low, and raises it again after a long run of good frames. It only multiplies the pixel ratio,
+  // so the picture is the same, just less sharp.
+  let scale = 1;
 
   // The renderer (and its canvas) is created ONCE. Switching quality never replaces the canvas:
   // replacing it released pointer lock, which paused the game, and leaked a WebGL context per
@@ -41,10 +46,14 @@ export function makeView(stage, isTouch) {
     aa = antialias;
   }
 
-  function setQuality(q) {
+  // maxPixelRatio (optional): start the new quality at no more than this pixel ratio. The automatic
+  // fallback to Low passes the pixel ratio High had come down to, so the switch never draws MORE
+  // pixels than before (Low on a 1x desktop screen is a pixel ratio of 1).
+  function setQuality(q, maxPixelRatio) {
     const high = q === 'high';
     if (quality === q) return;
-    quality = q;
+    quality = q; scale = 1;
+    if (maxPixelRatio) scale = Math.max(minScale(), Math.min(1, maxPixelRatio / fullPixelRatio()));
     if (!renderer) buildRenderer(high);
     if (stars) { scene.remove(stars.mesh); stars.dispose(); }
     if (dunes) { scene.remove(dunes.mesh); dunes.dispose(); }
@@ -55,18 +64,43 @@ export function makeView(stage, isTouch) {
     resize();
   }
 
-  function pixelRatio() {
+  function fullPixelRatio() {
     const dpr = window.devicePixelRatio || 1;
     return quality === 'high' ? Math.min(dpr, 2) : Math.min(dpr, 1) * (isTouch ? 0.75 : 1);
+  }
+  function pixelRatio() { return fullPixelRatio() * scale; }
+  // The lowest scale the watcher may use. On a dense screen it stops at a pixel ratio of 1 (what Low
+  // uses there); on a 1x screen it may go down to 0.75 (as Low on a phone), so a slow 1x laptop gets
+  // fewer pixels before it loses any of the art. A quality already below the floor (Low on a phone,
+  // 0.75) is left at its own pixel ratio (scale 1).
+  function minScale() {
+    const floor = (window.devicePixelRatio || 1) > 1 ? 1 : 0.75;
+    return Math.min(1, floor / fullPixelRatio());
+  }
+  function setScale(k) {
+    const v = Math.max(minScale(), Math.min(1, k));
+    if (Math.abs(v - scale) < 1e-3) return false;
+    scale = v; resize(); return true;
   }
   function resize() {
     if (!renderer) return;
     const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
+    // The device pixel ratio can change (window dragged to another monitor, browser zoom): keep the
+    // scale inside the range that holds for the new one.
+    scale = Math.min(1, Math.max(scale, minScale()));
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
+  // A change of device pixel ratio alone (window moved to another monitor) need not fire 'resize'.
+  (function watchPixelRatio() {
+    if (!window.matchMedia) return;
+    const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    if (!mq.addEventListener) return;
+    const on = () => { mq.removeEventListener('change', on); resize(); watchPixelRatio(); };
+    mq.addEventListener('change', on);
+  })();
 
   function setDusk(f) {
     shared.dusk.value = f;
@@ -78,7 +112,7 @@ export function makeView(stage, isTouch) {
   return {
     scene, camera, shared, monoliths, needle, ghost, marker, buildGhost,
     get renderer() { return renderer; }, get quality() { return quality; }, get antialias() { return aa; },
-    setQuality, setDusk, resize, pixelRatio,
+    setQuality, setDusk, resize, pixelRatio, setScale, minScale, get scale() { return scale; },
     render(time, beat) {
       camera.getWorldPosition(tmpPos);
       sky.update(shared.dusk.value, tmpPos);
@@ -87,6 +121,7 @@ export function makeView(stage, isTouch) {
       renderer.render(scene, camera);
     },
     get drawCalls() { return renderer ? renderer.info.render.calls : 0; },
+    get triangles() { return renderer ? renderer.info.render.triangles : 0; },
   };
 }
 
