@@ -1,0 +1,118 @@
+{
+ "maps": 48,
+ "seeds": "1..48",
+ "easySalts": 0,
+ "errors": 0,
+ "seconds": 892,
+ "levels": {
+  "hard": {
+   "games": 48,
+   "coralWinPct": 45.8,
+   "ci95": [
+    32.6,
+    59.7
+   ],
+   "violetWinPct": 54.2,
+   "drawPct": 0,
+   "capitalPct": 20.8,
+   "centreBeaconTakenFirstByCoralPct": 72.9,
+   "mapsByCoralShare": {
+    "0-20%": 26,
+    "20-40%": 0,
+    "40-60%": 0,
+    "60-80%": 0,
+    "80-100%": 22
+   }
+  }
+ },
+ "featureCorrelation": {
+  "attempt": 0,
+  "runO": 0.094,
+  "runNearFlank": 0.098,
+  "runFarFlank": 0.146,
+  "runHome": -0.278,
+  "runEnemyHome": 0.212,
+  "warO": 0,
+  "warNearFlank": 0.119,
+  "warEnemyCap": 0.094,
+  "runEnemyCap": 0,
+  "flankSkew": 0.014,
+  "centreIslandHigh": -0.012,
+  "centreHills": -0.012,
+  "runBed": 0,
+  "centreFirstEbb": 0,
+  "dryEbb": -0.001,
+  "dryHigh": -0.012,
+  "fair.wardenToCentre": 0,
+  "fair.runnerToCentre": 0.094,
+  "fair.wardenToEnemyCapital": 0.094
+ },
+ "byShape": {
+  "ring": {
+   "maps": 14,
+   "coralShare": 50
+  },
+  "star": {
+   "maps": 34,
+   "coralShare": 44.1
+  }
+ },
+ "bySpring": {
+  "16": {
+   "maps": 16,
+   "coralShare": 37.5
+  },
+  "24": {
+   "maps": 16,
+   "coralShare": 37.5
+  },
+  "16+24": {
+   "maps": 16,
+   "coralShare": 62.5
+  }
+ },
+ "byRunO": {
+  "2": {
+   "maps": 39,
+   "coralShare": 43.6
+  },
+  "3": {
+   "maps": 9,
+   "coralShare": 55.6
+  }
+ },
+ "byRunNearFlank": {
+  "3": {
+   "maps": 35,
+   "coralShare": 42.9
+  },
+  "4": {
+   "maps": 13,
+   "coralShare": 53.8
+  }
+ },
+ "byWarO": {
+  "3": {
+   "maps": 48,
+   "coralShare": 45.8
+  }
+ },
+ "byCentreHills": {
+  "0": {
+   "maps": 3,
+   "coralShare": 100
+  },
+  "2": {
+   "maps": 14,
+   "coralShare": 28.6
+  },
+  "4": {
+   "maps": 17,
+   "coralShare": 47.1
+  },
+  "6": {
+   "maps": 14,
+   "coralShare": 50
+  }
+ }
+}

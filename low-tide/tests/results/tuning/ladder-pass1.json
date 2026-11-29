@@ -1,0 +1,225 @@
+{
+ "easy:random": {
+  "pair": "easy vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "easy": 200,
+   "random": 0,
+   "draw": 0
+  },
+  "winPctA": 100,
+  "ci95A": [
+   98.1,
+   100
+  ],
+  "reasons": {
+   "capital": 142,
+   "beacons": 58
+  },
+  "meanRounds": 17.98,
+  "winPctAsCoral": {
+   "easy": 100,
+   "random": 0
+  },
+  "drownedPerGame": {
+   "easy": 0.72,
+   "random": 4.33
+  },
+  "drownedOutsideSpringPerGame": {
+   "easy": 0.41,
+   "random": 3.33
+  },
+  "shipyardGamesPct": {
+   "easy": 0,
+   "random": 86
+  },
+  "medianActionsPerTurn": 3.3,
+  "maxNodes": {
+   "easy": 2884,
+   "random": 0
+  },
+  "seconds": 45,
+  "seeds": "5000..5099"
+ },
+ "medium:random": {
+  "pair": "medium vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "medium": 200,
+   "random": 0,
+   "draw": 0
+  },
+  "winPctA": 100,
+  "ci95A": [
+   98.1,
+   100
+  ],
+  "reasons": {
+   "capital": 152,
+   "beacons": 48
+  },
+  "meanRounds": 16.82,
+  "winPctAsCoral": {
+   "medium": 100,
+   "random": 0
+  },
+  "drownedPerGame": {
+   "medium": 0.88,
+   "random": 3.57
+  },
+  "drownedOutsideSpringPerGame": {
+   "medium": 0.7,
+   "random": 2.86
+  },
+  "shipyardGamesPct": {
+   "medium": 73,
+   "random": 86
+  },
+  "medianActionsPerTurn": 3.5,
+  "maxNodes": {
+   "medium": 19596,
+   "random": 0
+  },
+  "seconds": 232,
+  "seeds": "5000..5099"
+ },
+ "medium:easy": {
+  "pair": "medium vs easy",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "medium": 165,
+   "easy": 35,
+   "draw": 0
+  },
+  "winPctA": 82.5,
+  "ci95A": [
+   76.6,
+   87.1
+  ],
+  "reasons": {
+   "beacons": 138,
+   "capital": 60,
+   "holdings": 2
+  },
+  "meanRounds": 21.98,
+  "winPctAsCoral": {
+   "medium": 83,
+   "easy": 18
+  },
+  "drownedPerGame": {
+   "medium": 1.2,
+   "easy": 1.59
+  },
+  "drownedOutsideSpringPerGame": {
+   "medium": 0.26,
+   "easy": 0.27
+  },
+  "shipyardGamesPct": {
+   "medium": 56,
+   "easy": 0
+  },
+  "medianActionsPerTurn": 4.8,
+  "maxNodes": {
+   "medium": 26912,
+   "easy": 2499
+  },
+  "seconds": 236,
+  "seeds": "5000..5099"
+ },
+ "medium:rush": {
+  "pair": "medium vs rush",
+  "games": 60,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "medium": 38,
+   "rush": 22,
+   "draw": 0
+  },
+  "winPctA": 63.3,
+  "ci95A": [
+   50.7,
+   74.4
+  ],
+  "reasons": {
+   "beacons": 45,
+   "holdings": 4,
+   "capital": 11
+  },
+  "meanRounds": 23.18,
+  "winPctAsCoral": {
+   "medium": 53.3,
+   "rush": 26.7
+  },
+  "drownedPerGame": {
+   "medium": 1.4,
+   "rush": 1
+  },
+  "drownedOutsideSpringPerGame": {
+   "medium": 0.32,
+   "rush": 0.37
+  },
+  "shipyardGamesPct": {
+   "medium": 60,
+   "rush": 100
+  },
+  "medianActionsPerTurn": 4,
+  "maxNodes": {
+   "medium": 18767,
+   "rush": 23322
+  },
+  "seconds": 123,
+  "seeds": "5000..5029"
+ },
+ "hard:rush": {
+  "pair": "hard vs rush",
+  "games": 60,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 49,
+   "rush": 11,
+   "draw": 0
+  },
+  "winPctA": 81.7,
+  "ci95A": [
+   70.1,
+   89.4
+  ],
+  "reasons": {
+   "beacons": 50,
+   "capital": 8,
+   "holdings": 2
+  },
+  "meanRounds": 23.13,
+  "winPctAsCoral": {
+   "hard": 80,
+   "rush": 16.7
+  },
+  "drownedPerGame": {
+   "hard": 0.83,
+   "rush": 0.7
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.18,
+   "rush": 0.4
+  },
+  "shipyardGamesPct": {
+   "hard": 73.3,
+   "rush": 100
+  },
+  "medianActionsPerTurn": 4.2,
+  "maxNodes": {
+   "hard": 120064,
+   "rush": 25565
+  },
+  "seconds": 601,
+  "seeds": "5000..5029"
+ }
+}

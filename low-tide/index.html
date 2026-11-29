@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Low Tide</title>
+<meta name="theme-color" content="#1F5F7A">
+<link rel="stylesheet" href="src/ui/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="app" class="title">
+  <header id="topbar">
+    <div class="tb-round"><b id="tb-round">1 / 24</b><span id="tb-tide">Mid</span></div>
+    <div class="tb-shells" title="Shells"><span class="shell-glyph"></span><b id="tb-shells">0</b><small id="tb-income">+2</small></div>
+    <div class="tb-pips" id="tb-pips" title="Beacons"></div>
+    <button class="icon-btn" id="tb-mute" data-act="mute" aria-label="Toggle sound"></button>
+    <button class="icon-btn" id="tb-menu" data-act="menu" aria-label="Menu">&#9776;</button>
+  </header>
+  <section id="gauge" aria-label="Tide gauge"></section>
+  <main id="board">
+    <canvas id="cv"></canvas>
+    <div id="banner" class="hidden"></div>
+    <div id="thinking" class="hidden">Violet is thinking&hellip;</div>
+    <div id="preview-cap" class="hidden"></div>
+    <div id="caption" class="hidden"></div>
+    <div id="ticker" class="hidden"></div>
+    <div id="hexinfo" class="hidden"></div>
+  </main>
+  <section id="ctx"></section>
+  <section id="log"></section>
+</div>
+<div id="overlay" class="hidden"></div>
+<div id="sheet" class="hidden"></div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

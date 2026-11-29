@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b1a">
+<meta name="description" content="Foxfire: a run-based lantern RPG. One night, one lantern, one resource.">
+<title>Foxfire</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="title">
+<canvas id="scene" aria-hidden="true"></canvas>
+<main id="ui">
+  <div id="column" class="hidden">
+    <header id="hud" aria-label="Lantern status"></header>
+    <div id="preview" aria-live="polite"></div>
+    <nav id="brightness" aria-label="Lantern brightness"></nav>
+    <section id="sheet" aria-live="polite"></section>
+    <div id="notices">
+      <div id="coach" aria-live="polite"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <div id="nodes" aria-label="Paths"></div>
+  <div id="jback" aria-hidden="true"></div>
+  <aside id="journal" aria-label="Journal"></aside>
+  <div id="overlay"></div>
+  <div id="rotate" role="note"><p>Foxfire is laid out for a tall screen.</p><p class="sub">Turn the phone upright to play.</p></div>
+</main>
+<noscript><p style="color:#e9e4d4;padding:2em;font-family:Georgia,serif">Foxfire needs JavaScript to light its lantern.</p></noscript>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

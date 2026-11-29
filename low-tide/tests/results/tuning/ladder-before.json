@@ -1,0 +1,269 @@
+{
+ "easy:random": {
+  "pair": "easy vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "easy": 200,
+   "random": 0,
+   "draw": 0
+  },
+  "winPctA": 100,
+  "ci95A": [
+   98.1,
+   100
+  ],
+  "reasons": {
+   "capital": 122,
+   "beacons": 78
+  },
+  "meanRounds": 18.75,
+  "winPctAsCoral": {
+   "easy": 100,
+   "random": 0
+  },
+  "drownedPerGame": {
+   "easy": 0.77,
+   "random": 5.2
+  },
+  "drownedOutsideSpringPerGame": {
+   "easy": 0.43,
+   "random": 3.87
+  },
+  "shipyardGamesPct": {
+   "easy": 0,
+   "random": 82.5
+  },
+  "medianActionsPerTurn": 3.2,
+  "maxNodes": {
+   "easy": 3289,
+   "random": 0
+  },
+  "seconds": 8,
+  "seeds": "5000..5099"
+ },
+ "medium:random": {
+  "pair": "medium vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "medium": 200,
+   "random": 0,
+   "draw": 0
+  },
+  "winPctA": 100,
+  "ci95A": [
+   98.1,
+   100
+  ],
+  "reasons": {
+   "capital": 149,
+   "beacons": 51
+  },
+  "meanRounds": 16.93,
+  "winPctAsCoral": {
+   "medium": 100,
+   "random": 0
+  },
+  "drownedPerGame": {
+   "medium": 0.95,
+   "random": 3.92
+  },
+  "drownedOutsideSpringPerGame": {
+   "medium": 0.81,
+   "random": 3.1
+  },
+  "shipyardGamesPct": {
+   "medium": 52,
+   "random": 74.5
+  },
+  "medianActionsPerTurn": 3.3,
+  "maxNodes": {
+   "medium": 21582,
+   "random": 0
+  },
+  "seconds": 76,
+  "seeds": "5000..5099"
+ },
+ "medium:easy": {
+  "pair": "medium vs easy",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "medium": 154,
+   "easy": 46,
+   "draw": 0
+  },
+  "winPctA": 77,
+  "ci95A": [
+   70.7,
+   82.3
+  ],
+  "reasons": {
+   "beacons": 146,
+   "capital": 50,
+   "holdings": 4
+  },
+  "meanRounds": 22.73,
+  "winPctAsCoral": {
+   "medium": 84,
+   "easy": 30
+  },
+  "drownedPerGame": {
+   "medium": 1.33,
+   "easy": 1.76
+  },
+  "drownedOutsideSpringPerGame": {
+   "medium": 0.32,
+   "easy": 0.26
+  },
+  "shipyardGamesPct": {
+   "medium": 32,
+   "easy": 0
+  },
+  "medianActionsPerTurn": 4.5,
+  "maxNodes": {
+   "medium": 26084,
+   "easy": 2829
+  },
+  "seconds": 101,
+  "seeds": "5000..5099"
+ },
+ "hard:medium": {
+  "pair": "hard vs medium",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 150,
+   "medium": 50,
+   "draw": 0
+  },
+  "winPctA": 75,
+  "ci95A": [
+   68.6,
+   80.5
+  ],
+  "reasons": {
+   "beacons": 144,
+   "capital": 54,
+   "holdings": 2
+  },
+  "meanRounds": 21.59,
+  "winPctAsCoral": {
+   "hard": 77,
+   "medium": 27
+  },
+  "drownedPerGame": {
+   "hard": 0.89,
+   "medium": 1.48
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.24,
+   "medium": 0.34
+  },
+  "shipyardGamesPct": {
+   "hard": 46.5,
+   "medium": 11.5
+  },
+  "medianActionsPerTurn": 4.5,
+  "maxNodes": {
+   "hard": 120064,
+   "medium": 35296
+  },
+  "seconds": 1817,
+  "seeds": "5000..5099"
+ },
+ "hard:easy": {
+  "pair": "hard vs easy",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 184,
+   "easy": 16,
+   "draw": 0
+  },
+  "winPctA": 92,
+  "ci95A": [
+   87.4,
+   95
+  ],
+  "reasons": {
+   "capital": 74,
+   "beacons": 124,
+   "holdings": 2
+  },
+  "meanRounds": 21.32,
+  "winPctAsCoral": {
+   "hard": 92,
+   "easy": 8
+  },
+  "drownedPerGame": {
+   "hard": 0.93,
+   "easy": 1.49
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.35,
+   "easy": 0.22
+  },
+  "shipyardGamesPct": {
+   "hard": 54,
+   "easy": 0
+  },
+  "medianActionsPerTurn": 4.5,
+  "maxNodes": {
+   "hard": 120064,
+   "easy": 2891
+  },
+  "seconds": 1334,
+  "seeds": "5000..5099"
+ },
+ "hard:random": {
+  "pair": "hard vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 200,
+   "random": 0,
+   "draw": 0
+  },
+  "winPctA": 100,
+  "ci95A": [
+   98.1,
+   100
+  ],
+  "reasons": {
+   "beacons": 32,
+   "capital": 168
+  },
+  "meanRounds": 16.15,
+  "winPctAsCoral": {
+   "hard": 100,
+   "random": 0
+  },
+  "drownedPerGame": {
+   "hard": 0.76,
+   "random": 3.55
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.64,
+   "random": 2.79
+  },
+  "shipyardGamesPct": {
+   "hard": 83,
+   "random": 72
+  },
+  "medianActionsPerTurn": 3.4,
+  "maxNodes": {
+   "hard": 120064,
+   "random": 0
+  },
+  "seconds": 1269,
+  "seeds": "5000..5099"
+ }
+}

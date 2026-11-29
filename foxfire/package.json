@@ -1,0 +1,9 @@
+{
+  "name": "foxfire",
+  "private": true,
+  "type": "module",
+  "description": "Foxfire: a run-based lantern RPG. No build step, no dependencies. This file only tells Node the .js files are ES modules.",
+  "scripts": {
+    "test": "node tests/run-all.js"
+  }
+}

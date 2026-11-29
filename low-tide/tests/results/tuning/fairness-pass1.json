@@ -1,0 +1,141 @@
+{
+ "maps": 300,
+ "seeds": "1..300",
+ "easySalts": 8,
+ "errors": 0,
+ "seconds": 839,
+ "levels": {
+  "easy": {
+   "games": 2400,
+   "coralWinPct": 52.7,
+   "ci95": [
+    50.7,
+    54.7
+   ],
+   "violetWinPct": 47.3,
+   "drawPct": 0.1,
+   "capitalPct": 12,
+   "centreBeaconTakenFirstByCoralPct": 85.7,
+   "mapsByCoralShare": {
+    "0-20%": 14,
+    "20-40%": 95,
+    "40-60%": 63,
+    "60-80%": 98,
+    "80-100%": 30
+   }
+  },
+  "medium": {
+   "games": 300,
+   "coralWinPct": 57,
+   "ci95": [
+    51.3,
+    62.5
+   ],
+   "violetWinPct": 42.7,
+   "drawPct": 0.3,
+   "capitalPct": 16.3,
+   "centreBeaconTakenFirstByCoralPct": 71.7,
+   "mapsByCoralShare": {
+    "0-20%": 128,
+    "20-40%": 0,
+    "40-60%": 1,
+    "60-80%": 0,
+    "80-100%": 171
+   }
+  }
+ },
+ "featureCorrelation": {
+  "attempt": 0,
+  "runO": -0.04,
+  "runNearFlank": 0.07,
+  "runFarFlank": 0.07,
+  "runHome": -0.225,
+  "runEnemyHome": -0.006,
+  "warO": 0,
+  "warNearFlank": 0.077,
+  "warEnemyCap": -0.015,
+  "runEnemyCap": 0,
+  "flankSkew": -0.03,
+  "centreIslandHigh": -0.051,
+  "centreHills": -0.051,
+  "runBed": -0.058,
+  "centreFirstEbb": 0,
+  "dryEbb": -0.135,
+  "dryHigh": -0.051,
+  "fair.wardenToCentre": 0,
+  "fair.runnerToCentre": -0.04,
+  "fair.wardenToEnemyCapital": -0.015
+ },
+ "byShape": {
+  "ring": {
+   "maps": 95,
+   "coralShare": 54.7
+  },
+  "star": {
+   "maps": 205,
+   "coralShare": 52.5
+  }
+ },
+ "bySpring": {
+  "16": {
+   "maps": 100,
+   "coralShare": 56.7
+  },
+  "24": {
+   "maps": 100,
+   "coralShare": 53.5
+  },
+  "16+24": {
+   "maps": 100,
+   "coralShare": 49.4
+  }
+ },
+ "byRunO": {
+  "2": {
+   "maps": 254,
+   "coralShare": 53.5
+  },
+  "3": {
+   "maps": 46,
+   "coralShare": 51.3
+  }
+ },
+ "byRunNearFlank": {
+  "2": {
+   "maps": 1,
+   "coralShare": 55.6
+  },
+  "3": {
+   "maps": 236,
+   "coralShare": 52.4
+  },
+  "4": {
+   "maps": 63,
+   "coralShare": 56
+  }
+ },
+ "byWarO": {
+  "3": {
+   "maps": 300,
+   "coralShare": 53.2
+  }
+ },
+ "byCentreHills": {
+  "0": {
+   "maps": 16,
+   "coralShare": 54.2
+  },
+  "2": {
+   "maps": 75,
+   "coralShare": 53.5
+  },
+  "4": {
+   "maps": 132,
+   "coralShare": 54.5
+  },
+  "6": {
+   "maps": 77,
+   "coralShare": 50.5
+  }
+ }
+}

@@ -1,0 +1,135 @@
+{
+ "hard:medium": {
+  "pair": "hard vs medium",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 159,
+   "medium": 41,
+   "draw": 0
+  },
+  "winPctA": 79.5,
+  "ci95A": [
+   73.4,
+   84.5
+  ],
+  "reasons": {
+   "beacons": 157,
+   "capital": 40,
+   "holdings": 3
+  },
+  "meanRounds": 22.31,
+  "winPctAsCoral": {
+   "hard": 85,
+   "medium": 26
+  },
+  "drownedPerGame": {
+   "hard": 0.98,
+   "medium": 1.46
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.28,
+   "medium": 0.27
+  },
+  "shipyardGamesPct": {
+   "hard": 62.5,
+   "medium": 21.5
+  },
+  "medianActionsPerTurn": 4.9,
+  "maxNodes": {
+   "hard": 120064,
+   "medium": 33018
+  },
+  "seconds": 1726,
+  "seeds": "5000..5099"
+ },
+ "hard:easy": {
+  "pair": "hard vs easy",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 186,
+   "easy": 14,
+   "draw": 0
+  },
+  "winPctA": 93,
+  "ci95A": [
+   88.6,
+   95.8
+  ],
+  "reasons": {
+   "capital": 84,
+   "beacons": 116
+  },
+  "meanRounds": 20.55,
+  "winPctAsCoral": {
+   "hard": 93,
+   "easy": 7
+  },
+  "drownedPerGame": {
+   "hard": 0.58,
+   "easy": 1.26
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.23,
+   "easy": 0.2
+  },
+  "shipyardGamesPct": {
+   "hard": 71.5,
+   "easy": 0
+  },
+  "medianActionsPerTurn": 4.9,
+  "maxNodes": {
+   "hard": 120064,
+   "easy": 3474
+  },
+  "seconds": 1596,
+  "seeds": "5000..5099"
+ },
+ "hard:random": {
+  "pair": "hard vs random",
+  "games": 200,
+  "errors": 0,
+  "illegalActions": 0,
+  "wins": {
+   "hard": 199,
+   "random": 1,
+   "draw": 0
+  },
+  "winPctA": 99.5,
+  "ci95A": [
+   97.2,
+   99.9
+  ],
+  "reasons": {
+   "beacons": 47,
+   "capital": 153
+  },
+  "meanRounds": 16.36,
+  "winPctAsCoral": {
+   "hard": 100,
+   "random": 1
+  },
+  "drownedPerGame": {
+   "hard": 0.8,
+   "random": 3.56
+  },
+  "drownedOutsideSpringPerGame": {
+   "hard": 0.66,
+   "random": 2.78
+  },
+  "shipyardGamesPct": {
+   "hard": 80.5,
+   "random": 82.5
+  },
+  "medianActionsPerTurn": 3.5,
+  "maxNodes": {
+   "hard": 120064,
+   "random": 0
+  },
+  "seconds": 1570,
+  "seeds": "5000..5099"
+ }
+}

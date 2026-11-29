@@ -1,0 +1,333 @@
+{
+ "seconds": 1863,
+ "errors": 0,
+ "gamesPerPair": 40,
+ "seeds": "7000..7019 (round robin), 8000..8199 (mirror)",
+ "roundRobin": {
+  "overall": {
+   "medium": {
+    "games": 200,
+    "scorePct": 79,
+    "ci95": [
+     72.8,
+     84.1
+    ]
+   },
+   "rush": {
+    "games": 200,
+    "scorePct": 48,
+    "ci95": [
+     41.2,
+     54.9
+    ]
+   },
+   "turtle": {
+    "games": 200,
+    "scorePct": 45.5,
+    "ci95": [
+     38.7,
+     52.4
+    ]
+   },
+   "boom": {
+    "games": 200,
+    "scorePct": 53.5,
+    "ci95": [
+     46.6,
+     60.3
+    ]
+   },
+   "beacons": {
+    "games": 200,
+    "scorePct": 38.5,
+    "ci95": [
+     32,
+     45.4
+    ]
+   },
+   "navy": {
+    "games": 200,
+    "scorePct": 35.5,
+    "ci95": [
+     29.2,
+     42.3
+    ]
+   }
+  },
+  "matrix": {
+   "medium": {
+    "rush": 65,
+    "turtle": 85,
+    "boom": 72.5,
+    "beacons": 87.5,
+    "navy": 85
+   },
+   "rush": {
+    "medium": 35,
+    "turtle": 50,
+    "boom": 32.5,
+    "beacons": 52.5,
+    "navy": 70
+   },
+   "turtle": {
+    "medium": 15,
+    "rush": 50,
+    "boom": 52.5,
+    "beacons": 62.5,
+    "navy": 47.5
+   },
+   "boom": {
+    "medium": 27.5,
+    "rush": 67.5,
+    "turtle": 47.5,
+    "beacons": 65,
+    "navy": 60
+   },
+   "beacons": {
+    "medium": 12.5,
+    "rush": 47.5,
+    "turtle": 37.5,
+    "boom": 35,
+    "navy": 60
+   },
+   "navy": {
+    "medium": 15,
+    "rush": 30,
+    "turtle": 52.5,
+    "boom": 40,
+    "beacons": 40
+   }
+  },
+  "behaviour": {
+   "medium": {
+    "sides": 200,
+    "runner": 12.91,
+    "warden": 4.3,
+    "skiff": 2.01,
+    "village": 2.81,
+    "tower": 2.73,
+    "shipyard": 0.69,
+    "attacks": 21.6,
+    "harvests": 3.29,
+    "capitalWins": 0.17,
+    "drowned": 1.25
+   },
+   "rush": {
+    "sides": 200,
+    "runner": 0,
+    "warden": 9.8,
+    "skiff": 0,
+    "village": 2.44,
+    "tower": 1.47,
+    "shipyard": 1.07,
+    "attacks": 18.02,
+    "harvests": 0.52,
+    "capitalWins": 0.26,
+    "drowned": 0.82
+   },
+   "turtle": {
+    "sides": 200,
+    "runner": 10.41,
+    "warden": 6.43,
+    "skiff": 1.25,
+    "village": 3.15,
+    "tower": 5.59,
+    "shipyard": 0.68,
+    "attacks": 20.16,
+    "harvests": 2.14,
+    "capitalWins": 0.04,
+    "drowned": 0.32
+   },
+   "boom": {
+    "sides": 200,
+    "runner": 15.68,
+    "warden": 5.91,
+    "skiff": 0.3,
+    "village": 3.03,
+    "tower": 3.31,
+    "shipyard": 0,
+    "attacks": 20.86,
+    "harvests": 2.83,
+    "capitalWins": 0.07,
+    "drowned": 1.17
+   },
+   "beacons": {
+    "sides": 200,
+    "runner": 16.84,
+    "warden": 1.83,
+    "skiff": 0.86,
+    "village": 1.86,
+    "tower": 2.02,
+    "shipyard": 0.28,
+    "attacks": 18.81,
+    "harvests": 2.58,
+    "capitalWins": 0.06,
+    "drowned": 1.53
+   },
+   "navy": {
+    "sides": 200,
+    "runner": 10.79,
+    "warden": 1.94,
+    "skiff": 5.24,
+    "village": 1.75,
+    "tower": 0.77,
+    "shipyard": 1.26,
+    "attacks": 18.73,
+    "harvests": 1.95,
+    "capitalWins": 0.01,
+    "drowned": 0.47
+   }
+  },
+  "shape": {
+   "games": 600,
+   "coralWinPct": 43.2,
+   "reasons": {
+    "beacons": 452,
+    "holdings": 28,
+    "capital": 120
+   },
+   "reasonPct": {
+    "beacons": 75.3,
+    "holdings": 4.7,
+    "capital": 20
+   },
+   "meanRounds": 22.53,
+   "medianCapitalRound": 16,
+   "beaconMarginAtEnd": {
+    "0": 28,
+    "1": 230,
+    "2": 31,
+    "3": 126,
+    "4": 6,
+    "5": 59
+   },
+   "decisivePct": 57,
+   "drownedPerSidePerGame": 0.92,
+   "drownedAtSpringPerSidePerGame": 0.6,
+   "gamesWithAnyDrowningPct": 73.3,
+   "lostInCombatPerSidePerGame": 14.03
+  }
+ },
+ "mirror": {
+  "shape": {
+   "games": 200,
+   "coralWinPct": 60,
+   "reasons": {
+    "beacons": 153,
+    "capital": 44,
+    "holdings": 3
+   },
+   "reasonPct": {
+    "beacons": 76.5,
+    "capital": 22,
+    "holdings": 1.5
+   },
+   "meanRounds": 22.67,
+   "medianCapitalRound": 19,
+   "beaconMarginAtEnd": {
+    "0": 3,
+    "1": 62,
+    "2": 3,
+    "3": 61,
+    "5": 27
+   },
+   "decisivePct": 67.5,
+   "drownedPerSidePerGame": 1.48,
+   "drownedAtSpringPerSidePerGame": 1.16,
+   "gamesWithAnyDrowningPct": 86.5,
+   "lostInCombatPerSidePerGame": 15.78
+  },
+  "usage": {
+   "runner": {
+    "perSidePerGame": 15.52,
+    "sidesUsingItPct": 100,
+    "gamesWithDifference": 184,
+    "winPctOfSideWithMore": 24.5,
+    "ci95": [
+     18.8,
+     31.1
+    ]
+   },
+   "warden": {
+    "perSidePerGame": 3.31,
+    "sidesUsingItPct": 100,
+    "gamesWithDifference": 169,
+    "winPctOfSideWithMore": 76.3,
+    "ci95": [
+     69.4,
+     82.1
+    ]
+   },
+   "skiff": {
+    "perSidePerGame": 0.79,
+    "sidesUsingItPct": 31.5,
+    "gamesWithDifference": 95,
+    "winPctOfSideWithMore": 84.2,
+    "ci95": [
+     75.6,
+     90.2
+    ]
+   },
+   "village": {
+    "perSidePerGame": 2.28,
+    "sidesUsingItPct": 99,
+    "gamesWithDifference": 123,
+    "winPctOfSideWithMore": 84.6,
+    "ci95": [
+     77.1,
+     89.9
+    ]
+   },
+   "tower": {
+    "perSidePerGame": 1.73,
+    "sidesUsingItPct": 67.5,
+    "gamesWithDifference": 155,
+    "winPctOfSideWithMore": 81.9,
+    "ci95": [
+     75.1,
+     87.2
+    ]
+   },
+   "shipyard": {
+    "perSidePerGame": 0.34,
+    "sidesUsingItPct": 33.3,
+    "gamesWithDifference": 93,
+    "winPctOfSideWithMore": 92.5,
+    "ci95": [
+     85.3,
+     96.3
+    ]
+   },
+   "harvests": {
+    "perSidePerGame": 2.66,
+    "sidesUsingItPct": 87.8,
+    "gamesWithDifference": 166,
+    "winPctOfSideWithMore": 66.3,
+    "ci95": [
+     58.8,
+     73
+    ]
+   },
+   "attacks": {
+    "perSidePerGame": 21.27,
+    "sidesUsingItPct": 100,
+    "gamesWithDifference": 188,
+    "winPctOfSideWithMore": 83,
+    "ci95": [
+     77,
+     87.7
+    ]
+   },
+   "drowned": {
+    "perSidePerGame": 1.48,
+    "sidesUsingItPct": 66.5,
+    "gamesWithDifference": 149,
+    "winPctOfSideWithMore": 38.9,
+    "ci95": [
+     31.5,
+     46.9
+    ]
+   }
+  }
+ }
+}

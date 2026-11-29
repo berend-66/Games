@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>One More Block</title>
+<meta name="description" content="A first-person parkour climb up a musical tower of floating monoliths at dusk. Add one more block at the top.">
+<style>
+  :root {
+    --text: #f4e9dc; --panel: rgba(12, 10, 24, 0.72); --edge: rgba(79, 227, 255, 0.35); --cyan: #4fe3ff;
+    --amber: #ffb45a; --magenta: #ff6ad5; --good: #7dffb0; --bad: #ff5a5a; --dim: rgba(244, 233, 220, 0.62);
+    --hud-scale: 1;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #140c33; color: var(--text);
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .num { font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+  button { font: inherit; color: var(--text); background: rgba(79, 227, 255, 0.08); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 10px 18px; min-height: 44px; min-width: 44px; cursor: pointer; letter-spacing: 0.04em; }
+  button:hover, button:focus-visible { background: rgba(79, 227, 255, 0.2); outline: none; border-color: var(--cyan); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.primary { background: rgba(79, 227, 255, 0.22); border-color: var(--cyan); font-weight: 600; font-size: 1.1em; padding: 14px 26px; }
+  button.toggle[aria-pressed="true"] { background: rgba(79, 227, 255, 0.3); border-color: var(--cyan); }
+  input[type=text] { font: inherit; color: var(--text); background: rgba(12,10,24,0.75); border: 1px solid var(--edge); border-radius: 10px;
+    padding: 10px 12px; min-height: 44px; -webkit-user-select: text; user-select: text; }
+  input::placeholder { color: var(--dim); opacity: 1; }
+  input.attention { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(255,180,90,0.35); }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+  /* ---------- screens ---------- */
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); z-index: 20; }
+  .screen .panel { padding: 22px 26px; max-width: 560px; width: 100%; max-height: 100%; overflow-y: auto; }
+  .screen h2 { margin: 0 0 12px; letter-spacing: 0.18em; font-weight: 600; text-transform: uppercase; font-size: 1.5em; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .muted { color: var(--dim); font-size: 0.92em; }
+
+  #title { flex-direction: column; justify-content: safe center; overflow-y: auto; background: linear-gradient(to bottom, rgba(20,12,51,0.55), rgba(20,12,51,0) 40%, rgba(20,12,51,0) 60%, rgba(20,12,51,0.6)); }
+  #title h1 { font-size: clamp(30px, 7vw, 64px); letter-spacing: 0.32em; margin: 0 0 6px; font-weight: 600; text-align: center;
+    text-shadow: 0 0 24px rgba(79,227,255,0.35); padding-left: 0.32em; }
+  #title h1 .sq { display: inline-block; width: 0.72em; height: 0.72em; border: 0.09em solid var(--cyan); border-radius: 0.06em;
+    box-shadow: 0 0 12px var(--cyan), inset 0 0 8px rgba(79,227,255,0.6); vertical-align: -0.02em; margin: 0 0.02em; background: #0b0d14; }
+  #title .tag { color: var(--dim); margin-bottom: 26px; text-align: center; letter-spacing: 0.08em; }
+  #title .menu button { background: rgba(12, 10, 24, 0.66); }
+  #title .menu button.primary { background: rgba(14, 40, 58, 0.8); }
+  #title .menu button:hover { background: rgba(30, 60, 80, 0.85); }
+  #title .menu button.toggle { font-size: 0.85em; padding: 8px 12px; }
+  #title .menu button.toggle[aria-pressed="true"] { background: rgba(79, 227, 255, 0.3); border-color: var(--cyan); color: #fff; box-shadow: inset 0 0 0 1px rgba(79,227,255,0.5); }
+  #title .menu button.toggle[aria-pressed="false"] { color: var(--dim); border-style: dashed; }
+  #title .menu { display: flex; flex-direction: column; gap: 12px; align-items: stretch; width: min(420px, 100%); }
+  #title .daily-sub { display: block; font-size: 0.72em; font-weight: 400; color: var(--dim); margin-top: 3px; letter-spacing: 0.02em; }
+  #seedRow { display: flex; gap: 8px; } #seedRow input { flex: 1; min-width: 0; }
+  #title .toggles { justify-content: center; }
+  #title .bests { margin-top: 18px; text-align: center; color: var(--dim); }
+  #titleStatus { margin-top: 8px; text-align: center; color: var(--dim); min-height: 1.2em; font-size: 0.9em; }
+  #titleNotice { margin-top: 4px; text-align: center; color: #ffc4bb; font-size: 0.9em; max-width: min(520px, 100%); }
+  #titleNotice:empty { display: none; }
+  /* phones in landscape: the title must fit in 360 to 420 px of height */
+  @media (max-height: 480px) and (orientation: landscape) {
+    #title h1 { font-size: clamp(22px, 8vh, 34px); margin-bottom: 2px; }
+    #title .tag { margin-bottom: 10px; font-size: 0.85em; }
+    #title .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(560px, 100%); }
+    #title .menu > #btnDaily.primary, #title .menu > #btnFirst.primary, #title .menu > #seedRow, #title .menu > .toggles { grid-column: 1 / -1; }
+    #title .menu button { min-height: 38px; padding: 7px 14px; }
+    #title .menu button.primary { padding: 9px 16px; }
+    #title .bests { margin-top: 8px; font-size: 0.85em; }
+    #titleStatus { margin-top: 4px; }
+  }
+  @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+    #title { align-items: flex-start; padding-left: 7vw; }
+    #title h1, #title .tag { text-align: left; padding-left: 0; }
+    #title .bests, #titleStatus, #titleNotice { text-align: left; }
+    #title .toggles { justify-content: flex-start; }
+  }
+
+  #loading .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 14px 0 8px; border: 1px solid var(--edge); }
+  #loading .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--amber), var(--cyan)); }
+
+  .stats { display: grid; grid-template-columns: auto auto; gap: 6px 18px; margin: 12px 0 18px; }
+  .stats div:nth-child(odd) { color: var(--dim); } .stats div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .medal { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.85em; }
+  .medal.gold { background: #ffcf5a; color: #3a2400; } .medal.silver { background: #dfe6f0; color: #20242c; } .medal.bronze { background: #d48a55; color: #2b1404; }
+  .rec { color: var(--good); font-size: 0.8em; margin-left: 6px; }
+
+  #howto { background: rgba(8, 6, 18, 0.55); }
+  #howto .panel { max-width: 640px; background: rgba(12, 10, 24, 0.94); }
+  #pause.under { visibility: hidden; }
+  .kdot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+  .how { display: grid; grid-template-columns: 74px 1fr; gap: 14px; align-items: center; margin: 12px 0; }
+  .how svg { width: 74px; height: 56px; }
+  .how b { display: block; margin-bottom: 2px; letter-spacing: 0.04em; }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+  .kinds div { font-size: 0.86em; color: var(--dim); } .kinds b { color: var(--text); display: inline; }
+
+  .settings { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; margin: 8px 0 16px; }
+  .settings input[type=range] { width: 140px; }
+
+  /* ---------- HUD ---------- */
+  /* above #touch (11) so the pause and mute buttons take taps; everything else lets touches through */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+  #hud .tl { position: absolute; left: max(18px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); transform-origin: top left; transform: scale(var(--hud-scale)); }
+  #hud .tc { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%) scale(var(--hud-scale)); transform-origin: top center; text-align: center; }
+  #hud .tr { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); text-align: right; transform-origin: top right; transform: scale(var(--hud-scale)); display: flex; gap: 10px; align-items: flex-start; }
+  #height { font-size: 38px; font-weight: 600; line-height: 1; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  #bestHeight, #runTime, #gamble { font-size: 14px; color: var(--dim); margin-top: 4px; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+  #banked { font-size: 26px; font-weight: 600; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  #gamble { color: var(--cyan); font-size: 16px; transition: transform 0.12s; transform-origin: right center; display: inline-block; }
+  #gamble.pop { transform: scale(1.35); }
+  #dusk { width: 240px; height: 14px; position: relative; border-bottom: 1px solid rgba(255,180,90,0.6); }
+  #dusk .notch { position: absolute; right: -1px; bottom: -6px; width: 2px; height: 10px; background: var(--amber); }
+  #dusk .sun { position: absolute; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff0c2; box-shadow: 0 0 10px #ff8a3c; }
+  #dusk.last .sun { background: #ff5a5a; box-shadow: 0 0 10px #ff5a5a; }
+  #lastLight { color: #ff7a6a; font-weight: 600; letter-spacing: 0.2em; font-size: 12px; margin-top: 4px; }
+  #practiceTag { color: var(--amber); letter-spacing: 0.2em; font-size: 12px; margin-top: 4px; }
+  #hudButtons { display: flex; gap: 8px; pointer-events: auto; }
+  #hudButtons button { padding: 0; width: 44px; height: 44px; display: grid; place-items: center; background: var(--panel); }
+  #hudButtons svg { width: 20px; height: 20px; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #cross .dot { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,0.9); box-shadow: 0 0 3px #000; }
+  /* beat ring: 44 px, shrinks onto the dot over each beat; flashes on every beat, bigger on the downbeats */
+  #cross .ring { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid rgba(154,242,255,0.85); box-shadow: 0 0 4px rgba(0,0,0,0.6), inset 0 0 3px rgba(0,0,0,0.4); }
+  #cross .ring.flash { border-color: #fff; box-shadow: 0 0 12px var(--cyan), 0 0 3px #fff; }
+  #cross .ring.flash.down { border-width: 4px; box-shadow: 0 0 22px var(--cyan), 0 0 6px #fff; }
+  #pips { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(var(--hud-scale)); transform-origin: bottom center; display: flex; gap: 8px; align-items: center; }
+  #pips i { width: 13px; height: 13px; border-radius: 3px; background: rgba(255,255,255,0.2); border: 1px solid rgba(154,242,255,0.4); }
+  #pips i.big { width: 18px; height: 18px; }
+  #pips i.on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  #hint { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); max-width: min(46vw, 460px); font-size: 15px; color: var(--text); text-shadow: 0 1px 4px rgba(0,0,0,0.8); transition: opacity 0.4s; }
+  #streak { font-size: 12px; color: #bff6ff; margin-top: 2px; letter-spacing: 0.06em; min-height: 1em; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+  #decide { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); max-width: min(90vw, 620px); text-align: center; font-size: 15px;
+    color: #ffe2bd; text-shadow: 0 1px 5px rgba(0,0,0,0.9); opacity: 0; transition: opacity 0.35s; }
+  body.touch-ui #hint { left: 50%; transform: translateX(-50%); bottom: auto; top: calc(64px + env(safe-area-inset-top)); text-align: center; max-width: min(62vw, 520px); font-size: 13px; }
+  body.touch-ui #toasts { top: 30%; }
+  body.touch-ui #decide { top: 66%; font-size: 13px; max-width: 56vw; }
+  #toasts { position: absolute; left: 50%; top: calc(76px * var(--hud-scale) + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .toast { padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--edge); font-weight: 600; letter-spacing: 0.08em; font-size: 15px; animation: toast 1.6s forwards; white-space: nowrap; }
+  .toast.bank { border-color: var(--amber); color: #ffd9a6; } .toast.beat { border-color: var(--cyan); color: #bff6ff; } .toast.bad { border-color: #ff7a6a; color: #ffc4bb; }
+  @keyframes toast { 0% { opacity: 0; transform: translateY(-6px); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+  #labels { position: absolute; inset: 0; overflow: hidden; }
+  .sig { position: absolute; transform: translate(-50%, -100%); font-size: 13px; color: #ffd0f1; text-shadow: 0 0 6px #ff6ad5, 0 1px 3px #000; white-space: nowrap; letter-spacing: 0.04em; }
+  #fade { position: fixed; inset: 0; background: #0b0614; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 15; }
+  #clickToPlay { position: fixed; left: 50%; top: 66%; transform: translateX(-50%); z-index: 12; padding: 10px 18px; pointer-events: none; }
+
+  /* ---------- touch ---------- */
+  #touch { position: fixed; inset: 0; z-index: 11; }
+  #stickBase { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(154,242,255,0.35); background: rgba(12,10,24,0.25); pointer-events: none; }
+  #stickKnob { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(79,227,255,0.35); border: 1px solid var(--cyan); pointer-events: none; }
+  #jumpBtn { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); width: 96px; height: 96px; border-radius: 50%; background: rgba(79,227,255,0.16); border: 2px solid rgba(79,227,255,0.6); display: grid; place-items: center; font-weight: 600; letter-spacing: 0.1em; font-size: 14px; }
+  #jumpBtn.down { background: rgba(79,227,255,0.4); }
+  #touchTop { position: absolute; right: max(16px, env(safe-area-inset-right)); top: calc(110px * var(--hud-scale) + env(safe-area-inset-top)); display: flex; gap: 8px; }
+  #touchTop button { width: 44px; height: 44px; padding: 0; background: var(--panel); }
+  #rotate { z-index: 40; background: rgba(12,10,24,0.92); flex-direction: column; text-align: center; gap: 16px; }
+
+  /* ---------- build ---------- */
+  /* Build panel: a scrolling body and a fixed, opaque footer that never covers the rows (review fix). */
+  #build { position: fixed; z-index: 21; right: max(16px, env(safe-area-inset-right)); top: 16px; max-height: calc(100% - 32px); width: 320px;
+    display: flex; flex-direction: column; padding: 0; overflow: hidden; background: rgba(12, 10, 24, 0.9); }
+  #build .bhead { padding: 12px 14px 2px; flex: none; }
+  #build .bbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+  #build h3 { margin: 0 0 2px; letter-spacing: 0.16em; font-size: 1.05em; }
+  #build .prow { display: flex; flex-direction: column; gap: 4px; }
+  #build .prow > span { font-size: 0.8em; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  #build .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  #build .chips button { padding: 4px 9px; min-height: 34px; min-width: 40px; font-size: 0.85em; border-radius: 8px; }
+  #build .chips button[aria-pressed="true"] { background: rgba(125,255,176,0.22); border-color: var(--good); }
+  #build .stepper { display: flex; align-items: center; gap: 8px; } #build .stepper b { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  #build .stepper button { padding: 0; width: 44px; }
+  #build .actions { flex: none; padding: 10px 14px 14px; background: #0c0a18; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--edge); }
+  #build .actions .sigrow { display: flex; gap: 8px; align-items: center; } #build .actions .sigrow input { flex: 1; min-width: 0; }
+  #build .actions .row button { flex: 1; }
+  #btnSuggest { min-height: 34px; padding: 4px 10px; font-size: 0.85em; border-color: var(--good); background: rgba(125,255,176,0.12); align-self: flex-start; }
+  #hud.build .tr, #hud.build #pips, #hud.build #hint, #hud.build #decide, #hud.build #toasts { display: none; }
+  #build .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #build .pair .stepper { gap: 4px; } #build .pair .stepper b { min-width: 0; flex: 1; white-space: nowrap; font-size: 0.9em; }
+  #build .pair .stepper button { width: 38px; min-width: 38px; }
+  #hud.labels-only > :not(#labels) { display: none; }
+  #nightTitle { text-transform: none; }
+  @media (max-width: 560px) {
+    #hud .tc { top: calc(64px + env(safe-area-inset-top)); }
+    #dusk { width: 160px; }
+    #toasts { top: calc(120px + env(safe-area-inset-top)); }
+    #touchTop { top: calc(132px + env(safe-area-inset-top)); }
+    #hint { bottom: calc(46px + env(safe-area-inset-bottom)); max-width: 58vw; }
+    body.touch-ui #hint { top: calc(118px + env(safe-area-inset-top)); max-width: 60vw; }
+  }
+  #buildStatus { padding: 7px 10px; border-radius: 8px; font-weight: 600; font-size: 0.92em; }
+  #buildStatus.ok, #buildStatus.need { color: var(--good); background: rgba(125,255,176,0.1); } #buildStatus.ok::before, #buildStatus.need::before { content: '\2713  '; }
+  #buildStatus.bad { color: #ff9a8a; background: rgba(255,90,90,0.12); }
+  #buildStatus.wait { color: var(--dim); background: rgba(255,255,255,0.04); }
+  #buildNeed { color: #ffd9a6; font-size: 0.86em; }
+  #build .help { font-size: 0.82em; color: var(--dim); }
+  @media (max-width: 760px) {
+    #build { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58%; border-radius: 10px 10px 0 0; }
+    #build .actions { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  }
+  /* phones in landscape: a full-height column on the right, compact rows */
+  @media (max-height: 520px) and (orientation: landscape) {
+    #build { left: auto; right: max(8px, env(safe-area-inset-right)); top: 8px; bottom: 8px; max-height: none; width: min(300px, 42vw); border-radius: 10px; font-size: 14px; }
+    #build .bhead { padding: 8px 12px 0; } #build .bhead .help { display: none; }
+    #build .bbody { padding: 4px 12px 6px; gap: 5px; }
+    #build .chips button { min-height: 30px; padding: 2px 8px; }
+    #build .stepper button { min-height: 34px; height: 34px; }
+    #build .actions { padding: 6px 12px 8px; gap: 5px; }
+    #build .actions input[type=text], #build .actions button { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+    #buildStatus { padding: 4px 8px; font-size: 0.85em; }
+    /* end screens: stats in two columns of pairs so every button fits without scrolling (review fix) */
+    .screen .panel { padding: 12px 18px; max-width: 680px; }
+    .screen h2 { margin-bottom: 6px; font-size: 1.25em; }
+    .stats { grid-template-columns: auto auto auto auto; gap: 3px 16px; margin: 6px 0 10px; font-size: 0.92em; }
+    .screen .col { gap: 6px; }
+    .screen button { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+  }
+  @media (max-width: 760px) { :root { --hud-scale: 0.8; } #hint { font-size: 13px; } }
+  @media (pointer: coarse) { :root { --hud-scale: 0.8; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="hud" class="hidden">
+  <div class="tl">
+    <div id="height" class="num">0.0 m</div>
+    <div id="bestHeight" class="num">best 0.0 m</div>
+  </div>
+  <div class="tc">
+    <div id="dusk"><span class="sun"></span><span class="notch"></span></div>
+    <div id="runTime" class="num">0:00.0</div>
+    <div id="lastLight" class="hidden">LAST LIGHT</div>
+    <div id="practiceTag" class="hidden">PRACTICE</div>
+  </div>
+  <div class="tr">
+    <div>
+      <div id="banked" class="num">0</div>
+      <div><span id="gamble" class="num">+0 x1.00</span></div>
+      <div id="streak" class="num"></div>
+    </div>
+    <div id="hudButtons">
+      <button id="btnPause" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20"><rect x="4" y="3" width="4" height="14" rx="1" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1" fill="currentColor"/></svg></button>
+      <button id="btnMute" aria-label="Mute" title="Mute (M)"><svg viewBox="0 0 20 20"><path d="M3 7h3l5-4v14l-5-4H3z" fill="currentColor"/><path id="muteWaves" d="M14 6c1.6 1.2 1.6 6.8 0 8M16 4c3 2.4 3 9.6 0 12" stroke="currentColor" stroke-width="1.6" fill="none"/><path id="muteX" class="hidden" d="M13 7l5 6M18 7l-5 6" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    </div>
+  </div>
+  <div id="cross"><div class="ring"></div><div class="dot"></div></div>
+  <div id="pips"></div>
+  <div id="hint"></div>
+  <div id="decide"></div>
+  <div id="toasts"></div>
+  <div id="labels"></div>
+</div>
+<div id="clickToPlay" class="panel hidden">Click to look around</div>
+<div id="fade"></div>
+
+<div id="touch" class="hidden">
+  <div id="stickBase" class="hidden"></div><div id="stickKnob" class="hidden"></div>
+  <div id="touchTop">
+    <button id="tRestart" aria-label="Restart from checkpoint"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M10 4a6 6 0 1 1-5.6 3.8" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 3v5h5" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  </div>
+  <div id="jumpBtn">JUMP</div>
+</div>
+
+<!-- Title -->
+<div id="title" class="screen">
+  <h1>ONE M<span class="sq"></span>RE BLOCK</h1>
+  <div class="tag">Climb the singing tower before night falls. Then add one more block.</div>
+  <div class="menu">
+    <button id="btnDaily" class="primary">CLIMB TODAY'S TOWER<span class="daily-sub" id="dailySub">&nbsp;</span></button>
+    <button id="btnFirst">FIRST CLIMB<span class="daily-sub">12 jumps, then place your own block</span></button>
+    <button id="btnRandom">RANDOM TOWER</button>
+    <div id="seedRow"><input id="seedInput" type="text" maxlength="40" placeholder="Enter a seed (any text)" aria-label="Seed"><button id="btnSeed">CLIMB</button></div>
+    <button id="btnHowTitle">HOW TO PLAY</button>
+    <div class="row toggles">
+      <button id="tglPractice" class="toggle" aria-pressed="false">PRACTICE: OFF</button>
+      <button id="tglSound" class="toggle" aria-pressed="true">SOUND: ON</button>
+      <button id="tglQuality" class="toggle" aria-pressed="true">QUALITY: HIGH</button>
+    </div>
+  </div>
+  <div class="bests num" id="titleBests"></div>
+  <div id="titleStatus"></div>
+  <div id="titleNotice" role="status"></div>
+</div>
+
+<!-- Loading -->
+<div id="loading" class="screen hidden">
+  <div class="panel">
+    <h2>Raising the tower</h2>
+    <div class="bar"><i id="loadBar"></i></div>
+    <div class="row" style="justify-content: space-between"><span class="muted" id="loadWhat">Proving every jump</span><span id="loadPct" class="num">0 %</span></div>
+    <div class="row" style="justify-content: flex-end; margin-top: 12px"><button id="btnLoadCancel">CANCEL</button></div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="col">
+      <button id="btnResume" class="primary">RESUME</button>
+      <div class="row"><button id="btnRestartCp">RESTART FROM CHECKPOINT</button><button id="btnRestartTower">RESTART TOWER</button></div>
+      <div class="row"><button id="btnHowPause">HOW TO PLAY</button><button id="btnTitlePause">TITLE</button></div>
+    </div>
+    <div class="settings">
+      <label for="sens"><span id="sensLabel">Mouse sensitivity</span> <span id="sensVal" class="num">1.0x</span></label><input id="sens" type="range" min="0.5" max="2" step="0.1" value="1">
+      <span>Invert Y</span><button id="tglInvert" class="toggle" aria-pressed="false">OFF</button>
+      <span>Reduce motion</span><button id="tglMotion" class="toggle" aria-pressed="false">OFF</button>
+      <span>Ghost of best run</span><button id="tglGhost" class="toggle" aria-pressed="true">ON</button>
+      <span>Quality</span><button id="tglQuality2" class="toggle" aria-pressed="true">HIGH</button>
+      <span>Sound</span><button id="tglSound2" class="toggle" aria-pressed="true">ON</button>
+    </div>
+    <div id="pauseWarn" style="color: #ffc4bb; margin-bottom: 6px"></div>
+    <div class="muted" id="pauseInfo"></div>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="howto" class="screen hidden">
+  <div class="panel">
+    <h2>How to play</h2>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><rect x="6" y="18" width="16" height="16" rx="3" fill="none" stroke="#4fe3ff"/><text x="14" y="30" font-size="10" fill="#f4e9dc" text-anchor="middle">W</text><rect x="28" y="10" width="40" height="36" rx="18" fill="none" stroke="#f4e9dc"/><line x1="48" y1="10" x2="48" y2="24" stroke="#f4e9dc"/></svg>
+      <div><b>Move and look</b>Click to grab the mouse. WASD or arrows to move, SHIFT to sprint, mouse to look. On a phone: left thumb moves (push far to sprint), right thumb looks.</div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><path d="M8 46 Q37 -6 66 46" fill="none" stroke="#4fe3ff" stroke-width="2"/><path d="M8 46 Q24 22 40 46" fill="none" stroke="#f4e9dc" stroke-dasharray="3 3"/><rect x="2" y="46" width="14" height="6" fill="#0b0d14" stroke="#4fe3ff"/><rect x="58" y="46" width="14" height="6" fill="#0b0d14" stroke="#4fe3ff"/></svg>
+      <div><b>Hold jump for height</b>SPACE jumps; hold it for a full jump, tap it for a hop. The game is generous with late and early presses and with landings on the very edge. R returns you to your checkpoint.</div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><circle cx="37" cy="28" r="20" fill="none" stroke="#9af2ff" stroke-width="1.5"/><circle cx="37" cy="28" r="9" fill="none" stroke="#9af2ff" stroke-opacity="0.5"/><circle cx="37" cy="28" r="2.5" fill="#fff"/><g fill="#4fe3ff"><rect x="5" y="50" width="6" height="4"/><rect x="15" y="50" width="6" height="4" opacity=".3"/><rect x="25" y="50" width="6" height="4" opacity=".3"/><rect x="35" y="50" width="6" height="4" opacity=".3"/></g></svg>
+      <div><b>The beat</b>Jump on the tick (or land on it) and the landing is on the beat: the note plays with a harmony and your chain grows by 2. On-beat landings in a row build a beat streak worth 10 points per step, paid straight into your bank; an off-beat landing ends it. Every block you land on plays the next note of the tower's tune. Blocks move on beats; the ring at the crosshair and the eight pips show where you are in the cycle.</div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><rect x="4" y="22" width="18" height="10" fill="#0b0d14" stroke="#4fe3ff"/><path d="M28 27h16M40 23l4 4-4 4" stroke="#4fe3ff" fill="none"/><rect x="50" y="18" width="20" height="18" fill="#0b0d14" stroke="#4fe3ff"/><rect x="55" y="23" width="10" height="8" fill="none" stroke="#cffaff"/></svg>
+      <div><b>Five kinds of block</b>
+        <div class="kinds">
+          <div><span class="kdot" style="background:#4fe3ff"></span><b>Still</b> stays put.</div>
+          <div><span class="kdot" style="background:#5fffc8"></span><b>Slider</b> glides along its arrowed stripe between its two outlines; swoosh.</div>
+          <div><span class="kdot" style="background:#7d9cff"></span><b>Sinker</b> drops and returns; low thump. It starts out of reach: board it while it is down and it lifts you.</div>
+          <div><span class="kdot" style="background:#c9f6ff"></span><b>Breather</b> shrinks to a small bright core and regrows; soft swell. Stay near the middle.</div>
+          <div><span class="kdot" style="background:#b896ff"></span><b>Rotor</b> a plank that turns a quarter; two clicks. Cross when it points your way. It turns you with it, but not your view.</div>
+          <div><span class="kdot" style="background:#ffb45a"></span><b>Rest</b> amber platform beside the route.</div>
+          <div><span class="kdot" style="background:#ff6ad5"></span><b>Added</b> blocks from climbers before you; every 6th is an amber-seamed checkpoint.</div>
+        </div>
+      </div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><text x="6" y="24" font-size="13" fill="#4fe3ff">x2.05</text><text x="6" y="46" font-size="13" fill="#ffb45a">+1,025</text></svg>
+      <div><b>Bank or push your luck</b>Height since your last bank builds a multiplier (+0.15 per new block above your last bank, +0.3 on the beat, up to x8). Stepping onto an amber Rest platform banks it and saves your place. Skip a Rest to keep the multiplier growing; fall and you lose everything since the last bank. Going back down earns nothing.</div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><path d="M4 40h66" stroke="#ffb45a"/><circle cx="50" cy="38" r="7" fill="#fff0c2"/><path d="M4 40 Q20 30 37 40" stroke="#f4e9dc" fill="none" stroke-dasharray="2 3"/></svg>
+      <div><b>Nightfall</b>The sun sets as you climb. Reach the summit before night falls; at LAST LIGHT the music goes dark. Each added block gives the tower 20 more seconds of light. If night falls you can keep climbing as practice. Practice mode has no nightfall and keeps no records.</div>
+    </div>
+    <div class="how">
+      <svg viewBox="0 0 74 56"><rect x="8" y="34" width="22" height="10" fill="#0b0d14" stroke="#ffb45a"/><rect x="42" y="16" width="22" height="10" fill="#0b0d14" stroke="#ff6ad5" stroke-dasharray="3 2"/><text x="53" y="12" font-size="7" fill="#ff6ad5" text-anchor="middle">you</text></svg>
+      <div><b>One more block</b>At the top you add one block of your own: pick where (the gap from the block you stand on and the rise), what kind and how it moves, and sign it. A solver checks that it can be reached with a fair timing window before it is accepted, and offers the nearest spot that works when it is not. Everyone who climbs this tower after you has to cross it. New here? FIRST CLIMB is a short 12-jump tower that gets you to the top, and to your first block, in a few minutes.</div>
+    </div>
+    <div class="row" style="justify-content: flex-end"><button id="btnHowClose" class="primary">GOT IT</button></div>
+  </div>
+</div>
+
+<!-- Summit (win) -->
+<div id="summit" class="screen hidden">
+  <div class="panel">
+    <h2>Summit</h2>
+    <div id="summitMedal"></div>
+    <div class="stats" id="summitStats"></div>
+    <div class="col">
+      <button id="btnPlace" class="primary">PLACE ONE MORE BLOCK</button>
+      <div class="muted" id="placeNote"></div>
+      <div class="row"><button id="btnAgainWin">CLIMB AGAIN</button><button id="btnTitleWin">TITLE</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Night (lose) -->
+<div id="night" class="screen hidden">
+  <div class="panel">
+    <h2 id="nightTitle">Night fell</h2>
+    <div class="stats" id="nightStats"></div>
+    <div class="col">
+      <button id="btnKeepClimbing" class="primary">KEEP CLIMBING (PRACTICE)</button>
+      <div class="muted">Carry on from your last checkpoint with no nightfall. Practice keeps no records and places no block.</div>
+      <div class="row"><button id="btnRetry">RETRY</button><button id="btnNewTower">NEW TOWER</button><button id="btnTitleNight">TITLE</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Signed -->
+<div id="signed" class="screen hidden" style="align-items: flex-end">
+  <div class="panel" style="max-width: 460px">
+    <h2>Signed</h2>
+    <p id="signedText">Your block is part of the tower.</p>
+    <div class="row"><button id="btnAgainSigned" class="primary">CLIMB AGAIN</button><button id="btnTitleSigned">TITLE</button></div>
+  </div>
+</div>
+
+<!-- Build mode -->
+<div id="build" class="panel hidden">
+  <div class="bhead">
+    <h3>ONE MORE BLOCK</h3>
+    <div class="help">Drag to look: your block goes where you face. The gap is edge to edge.</div>
+  </div>
+  <div class="bbody">
+    <div class="pair">
+      <div class="prow"><span>Gap</span><div class="stepper"><button data-step="dist" data-d="-1" aria-label="Closer">-</button><b id="vDist">2.00 m</b><button data-step="dist" data-d="1" aria-label="Farther">+</button></div></div>
+      <div class="prow"><span>Rise</span><div class="stepper"><button data-step="rise" data-d="-1" aria-label="Lower">-</button><b id="vRise">0.6 m</b><button data-step="rise" data-d="1" aria-label="Higher">+</button></div></div>
+    </div>
+    <div class="prow"><span>Kind</span><div class="chips" id="cKind"></div></div>
+    <div class="prow" id="rSize"><span>Size</span><div class="chips" id="cSize"></div></div>
+    <div class="prow" id="rP"><span>Period (beats)</span><div class="chips" id="cP"></div></div>
+    <div class="prow" id="rO"><span>Offset (beats)</span><div class="chips" id="cO"></div></div>
+    <div class="prow" id="rA"><span>Slide travel</span><div class="chips" id="cA"></div></div>
+    <div class="prow" id="rAxis"><span>Slide axis</span><div class="chips" id="cAxis"></div></div>
+    <div class="prow" id="rD"><span>Sink drop</span><div class="chips" id="cD"></div></div>
+  </div>
+  <div class="actions">
+    <div id="buildStatus" class="wait">Checking...</div>
+    <div id="buildNeed" class="hidden"></div>
+    <button id="btnSuggest" class="hidden">Try</button>
+    <div class="sigrow"><input id="sigInput" type="text" maxlength="16" placeholder="Your signature" aria-label="Signature"></div>
+    <div class="row"><button id="btnConfirm" class="primary" disabled>CONFIRM</button><button id="btnCancel">CANCEL</button></div>
+  </div>
+</div>
+
+<div id="rotate" class="screen hidden">
+  <svg viewBox="0 0 60 60" width="70" height="70"><rect x="18" y="8" width="24" height="44" rx="4" fill="none" stroke="#4fe3ff" stroke-width="2"/><path d="M8 40a24 24 0 0 0 20 14" stroke="#ffb45a" stroke-width="2" fill="none"/><path d="M24 50l4 4-4 3" stroke="#ffb45a" stroke-width="2" fill="none"/></svg>
+  <div>Rotate your phone to landscape for the best climb.</div>
+  <button id="btnRotateOk">PLAY IN PORTRAIT</button>
+</div>
+
+<script type="module" src="src/shell/main.js"></script>
+</body>
+</html>

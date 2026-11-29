@@ -1,0 +1,117 @@
+{
+ "maps": 40,
+ "seeds": "9100..9139",
+ "seconds": 784,
+ "errors": 0,
+ "mirror": {
+  "games": 40,
+  "coralWinPct": 62.5,
+  "ci95": [
+   47,
+   75.8
+  ],
+  "reasons": {
+   "beacons": 27,
+   "capital": 12,
+   "holdings": 1
+  },
+  "actsByRound": [
+   4.85,
+   5,
+   7.34,
+   4.74,
+   3.81,
+   3.96,
+   4.42,
+   4.3,
+   4.71,
+   5.29,
+   7.17,
+   6.34,
+   5.81,
+   5.97,
+   6.49,
+   6.03,
+   5.88,
+   6.29,
+   6.87,
+   6.49,
+   5.23,
+   5.84,
+   6.45,
+   2.64
+  ],
+  "meanActsHighWater": 5.05,
+  "minActsHighWater": 2.64,
+  "perSide": {
+   "runner": 6.86,
+   "warden": 5.38,
+   "skiff": 4.85,
+   "village": 2.84,
+   "tower": 3.86,
+   "shipyard": 1.1,
+   "attacks": 23.59,
+   "lostCombat": 13.39,
+   "drowned": 0.17,
+   "shellsEnd": 7.2
+  },
+  "sidesUsingSkiffsPct": 100,
+  "sidesUsingTowersPct": 86.3,
+  "sidesWithZeroUnitsAtEndPct": 0,
+  "leader": {
+   "after8": {
+    "games": 33,
+    "leaderWinPct": 57.6
+   },
+   "after12": {
+    "games": 31,
+    "leaderWinPct": 45.2
+   },
+   "after22": {
+    "games": 28,
+    "leaderWinPct": 75
+   }
+  }
+ },
+ "noskiff": {
+  "games": 80,
+  "scorePctVsMedium": 46.3,
+  "ci95": [
+   35.7,
+   57.1
+  ],
+  "asCoral": "15/40",
+  "asViolet": "22/40"
+ },
+ "notower": {
+  "games": 80,
+  "scorePctVsMedium": 55,
+  "ci95": [
+   44.1,
+   65.4
+  ],
+  "asCoral": "23/40",
+  "asViolet": "21/40"
+ },
+ "config": {
+  "units": {
+   "skiff": {
+    "hp": 4
+   },
+   "runner": {
+    "cost": 4
+   }
+  },
+  "buildings": {
+   "shipyard": {
+    "cost": 2
+   },
+   "tower": {
+    "cost": 3
+   }
+  },
+  "skiffHighGround": 3,
+  "heal": 1,
+  "bedYield": 4
+ }
+}
